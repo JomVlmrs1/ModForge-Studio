@@ -1,35 +1,43 @@
 # ModForge Studio
 
-ModForge Studio is a visual workspace for planning Minecraft Java mod projects, editing mod elements and textures, and generating starter Java source projects.
+ModForge Studio is a visual-first workspace for planning Minecraft Java mod projects. It includes mod elements, a pixel texture editor, recipe blueprints, OGG sound assets, biome and dimension entries, a JSON model studio, and optional AI-assisted Java source generation.
 
-## Live deployment
+## Project hosting
 
-The current Hatchable deployment is live at https://modforge-studio-ss8e.hatchable.site (version 15).
+- Hatchable app: https://modforge-studio-ss8e.hatchable.site
+- Hatchable hosts the full-stack app and the `/api/generate` endpoint.
+- GitHub repository: https://github.com/JomVlmrs1/ModForge-Studio
+- GitHub Pages publishes the static `public/` frontend only. It does not run Hatchable API functions, so AI source generation requires the Hatchable backend.
+
+## Exporting and building a mod
+
+1. Create or open a ModForge project.
+2. Add elements and assets, generate Java source where available, and select the matching Minecraft version and loader.
+3. Choose **Export source ZIP**. The archive preserves the project manifest, textures, sounds, models, recipes, generated source files, and a Gradle build workflow.
+4. Extract the project and push its contents to a GitHub repository.
+5. Run the included **Build Minecraft mod JAR** workflow from the repository Actions tab.
+6. Only after Gradle succeeds, download the workflow artifact containing the compiled JAR. Install it with the matching Minecraft version and loader.
+
+**Important:** A source ZIP is not an installable mod. ModForge does not rename source archives to `.jar` or claim that a JAR has been compiled. The generated GitHub Actions workflow is a build route for a valid Gradle project; the loader dependencies and generated source must still be compatible and the workflow must pass.
+
+## Supported AI source-generation loaders
+
+The current generator accepts Fabric, Forge, NeoForge, and Quilt. Other loader choices shown in older saved projects are marked unsupported in the current UI.
+
+AI generation requires a working provider configured in the Hatchable project Setup. GitHub Pages cannot execute `api/generate.js`.
 
 ## Repository layout
 
-- `public/` — browser application served by GitHub Pages.
-- `api/generate.js` — Hatchable server function for AI-assisted source generation.
+- `public/` — browser application and editor assets.
+- `api/generate.js` — Hatchable AI-assisted Java source generation endpoint.
 - `hatchable.toml` — Hatchable AI configuration.
-- `.github/workflows/pages.yml` — automatically publishes `public/` to GitHub Pages on pushes to `main`.
+- `.github/workflows/pages.yml` — deploys `public/` to GitHub Pages when Pages is enabled for the repository.
+- `.github/workflows/validate.yml` — checks JavaScript syntax and required website assets.
 
-## GitHub Pages deployment
+## GitHub Pages setup
 
-1. Open the repository Settings → Pages.
-2. Set the build and deployment source to **GitHub Actions**.
-3. Push changes to `main`, or run the workflow manually from the Actions tab.
-4. GitHub Actions will publish the contents of `public/`.
-
-The workflow includes automatic Pages enablement. GitHub Pages still needs the repository Pages site to be configured for GitHub Actions if it has not already been enabled.
-
-## Important: backend functionality
-
-GitHub Pages is static hosting. It does not execute Hatchable API functions. The `/api/generate` endpoint in `public/app.js` therefore requires a compatible deployed backend; `api/generate.js` is included here as source for the Hatchable deployment, but is not run by GitHub Pages. AI generation on the GitHub Pages copy will not work until the frontend is configured to call a deployed backend with the appropriate CORS and security settings.
+If the Pages workflow reports that the site is not enabled, the repository owner must open **Settings → Pages** and set the source to **GitHub Actions**. The GitHub integration connected to this project does not have repository-admin permission to change that setting.
 
 ## Local preview
 
-Serve the `public/` directory with any static HTTP server and open `index.html`. Some browser features may require HTTP rather than opening the file directly.
-
-## Project status
-
-This repository mirrors the current Hatchable project files. Generated mod source projects still need to be built with the selected Minecraft loader's Gradle toolchain before they become installable `.jar` files.
+Serve the `public/` directory with a static HTTP server and open `index.html`. Some browser features require HTTP rather than opening the file directly.
