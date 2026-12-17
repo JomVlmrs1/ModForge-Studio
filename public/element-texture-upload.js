@@ -95,6 +95,7 @@
       selectedElement.textureWidth = img.naturalWidth;
       selectedElement.textureHeight = img.naturalHeight;
       persist();
+      renderElements();
       renderTexture();
       if ($('itemPreview')) {
         $('itemPreview').innerHTML = '';
@@ -115,6 +116,7 @@
     delete selectedElement.textureWidth;
     delete selectedElement.textureHeight;
     persist();
+    renderElements();
     renderTexture();
     if (typeof editElement === 'function') editElement(selectedElement);
     toast('Element texture removed');
