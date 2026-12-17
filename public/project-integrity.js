@@ -127,51 +127,9 @@
     if ($('projectModal').classList.contains('hidden')) { modforgeModels.splice(0, modforgeModels.length); saveModels(); }
   };
   generateJava = async function () {
-    if (!['Fabric', 'Forge', 'NeoForge', 'Quilt'].includes($('loader').value)) {
-      toast('AI source generation currently supports Fabric, Forge, NeoForge and Quilt only. Choose one of these loaders.'); return;
-    }
-    const name = $('modName').value.trim(), modId = $('modId').value.trim();
-    const idea = $('idea').value.trim() || 'A Minecraft mod containing: ' + elements.map(element => element.name + ' (' + element.type + ')').join(', ');
-    if (!name || !/^[a-z][a-z0-9_]{1,47}$/.test(modId)) { toast('Check the mod name and ID before generating.'); return; }
-    const button = $('generateProject'), originalText = button.textContent;
-    button.disabled = true; button.textContent = 'Generating source…';
-    try {
-      const response = await fetch('https://modforge-studio-ss8e.hatchable.site/api/generate', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name, modId, packageName: $('packageName').value, version: $('mcVersion').value,
-          loader: $('loader').value, side: $('modSide').value, javaVersion: $('javaVersion').value,
-          features: ['items','blocks','food','tools','armor','recipes','ores','mobs','biomes','commands','keybinds','gui'],
-          idea
-        })
-      });
-      let data = {};
-      try { data = await response.json(); } catch (parseError) { throw new Error('The generator returned an unreadable response. Try again.'); }
-      if (!response.ok) throw new Error(data.error || ('Generation failed (HTTP ' + response.status + ').'));
-      let raw = String(data.result || '').trim();
-      raw = raw.replace(/^[\x60]{3}(?:json)?\s*/i, '').replace(/\s*[\x60]{3}$/, '');
-      const start = raw.indexOf('{'), end = raw.lastIndexOf('}');
-      if (start < 0 || end <= start) throw new Error('The AI response did not contain a valid project manifest. Try a shorter mod description.');
-      const project = JSON.parse(raw.slice(start, end + 1));
-      if (!Array.isArray(project.files) || !project.files.length) throw new Error('The generated project did not include any source files.');
-      if (project.files.length > 60) throw new Error('The generated project contains too many files. Simplify the requested features.');
-      let totalBytes = 0;
-      const cleaned = project.files.map(file => {
-        const path = safeProjectPath(file.path);
-        if (!path || path.startsWith('.git/') || path.startsWith('.github/')) throw new Error('The generated project contains an unsafe file path.');
-        if (typeof file.content !== 'string') throw new Error('A generated source file has invalid content.');
-        totalBytes += new Blob([file.content]).size;
-        return { path, content: file.content };
-      });
-      if (totalBytes > 1800000) throw new Error('The generated source project is too large to safely store in this browser. Reduce the requested features.');
-      generatedFiles = cleaned; selectedPath = generatedFiles[0].path;
-      renderSource(); switchView('source');
-      toast('Java source generated. Build & download the installable JAR when ready.');
-    } catch (error) {
-      toast(error.message || 'Generation failed');
-    } finally {
-      button.disabled = false; button.textContent = originalText;
-    }
+    const url = 'https://github.com/JomVlmrs1/ModForge-Studio/actions/workflows/build-mod.yml';
+    toast('Open GitHub Actions and run Generate and build Minecraft mod JAR. Enter your mod settings and idea there. Add OPENAI_API_KEY in repository Actions secrets first.');
+    window.open(url, '_blank', 'noopener');
   };
   window.modForgeRefreshBuildAvailability = function () {
     const button = $('buildJarBtn');
