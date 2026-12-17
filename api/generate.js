@@ -1,13 +1,22 @@
 import { ai } from 'hatchable';
 
 export const access = 'public';
-export const methods = ['POST'];
+export const methods = ['POST', 'OPTIONS'];
 
+const ALLOWED_ORIGINS = new Set(['https://jomvlmrs1.github.io']);
 const allowedLoaders = ['Fabric', 'Forge', 'NeoForge', 'Quilt'];
 const allowedSides = ['client', 'server', 'both'];
 const allowedFeatures = ['items','blocks','food','tools','armor','recipes','ores','mobs','entities','biomes','dimensions','worldgen','loot_tables','datagen','creative_tabs','tooltips','fuel','effects','potions','sounds','particles','paintings','block_entities','menus','inventories','networking','keybinds','events','commands','hud','player_data','villagers','trades','tags','structures','fluids','energy','advancements','spawn_rules','attributes','enchantments','projectiles','equipment','server_compatibility'];
 
 export default async function (req, res) {
+  const origin = req.headers.origin;
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  }
+  if (req.method === 'OPTIONS') return res.status(204).send('');
   const body = req.body || {};
   const name = String(body.name || '').trim().slice(0, 60);
   const modId = String(body.modId || '').trim();
