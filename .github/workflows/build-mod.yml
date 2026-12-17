@@ -1,0 +1,85 @@
+name: Generate and build Minecraft mod JAR
+on:
+  workflow_dispatch:
+    inputs:
+      mod_name:
+        description: Mod display name
+        required: true
+        type: string
+        default: My First Mod
+      mod_id:
+        description: Lowercase mod ID
+        required: true
+        type: string
+        default: myfirstmod
+      loader:
+        description: Mod loader
+        required: true
+        type: choice
+        options: [Fabric, Forge, NeoForge, Quilt]
+        default: NeoForge
+      minecraft_version:
+        description: Exact Minecraft version
+        required: true
+        type: string
+        default: '1.21.1'
+      java_package:
+        description: Java package
+        required: true
+        type: string
+        default: com.example.myfirstmod
+      idea:
+        description: Describe what the mod should add and how it should work
+        required: true
+        type: string
+        default: Add a simple Ruby item with a custom creative tab entry.
+      java_version:
+        description: Java version required by the selected Minecraft release
+        required: true
+        type: choice
+        options: ['21', '25', '17']
+        default: '21'
+permissions:
+  contents: read
+concurrency:
+  group: modforge-build-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  generate-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Generate original mod source
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          MOD_NAME: ${{ inputs.mod_name }}
+          MOD_ID: ${{ inputs.mod_id }}
+          MOD_LOADER: ${{ inputs.loader }}
+          MINECRAFT_VERSION: ${{ inputs.minecraft_version }}
+          JAVA_PACKAGE: ${{ inputs.java_package }}
+          MOD_IDEA: ${{ inputs.idea }}
+          JAVA_VERSION: ${{ inputs.java_version }}
+        run: python .github/scripts/generate_mod.py
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ inputs.java_version }}
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Compile installable mod JAR
+        working-directory: mod-project
+        run: gradle build --no-daemon --stacktrace --max-workers=2
+      - name: Upload compiled JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: modforge-${{ inputs.mod_id }}-${{ inputs.minecraft_version }}-jar
+          path: mod-project/build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 14
