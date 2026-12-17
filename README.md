@@ -2,6 +2,10 @@
 
 ModForge Studio is a visual workspace for planning Minecraft Java mod projects, editing mod elements and textures, and generating starter Java source projects.
 
+## Live deployment
+
+The current Hatchable deployment is live at https://modforge-studio-ss8e.hatchable.site (version 15).
+
 ## Repository layout
 
 - `public/` — browser application served by GitHub Pages.
@@ -15,6 +19,8 @@ ModForge Studio is a visual workspace for planning Minecraft Java mod projects, 
 2. Set the build and deployment source to **GitHub Actions**.
 3. Push changes to `main`, or run the workflow manually from the Actions tab.
 4. GitHub Actions will publish the contents of `public/`.
+
+The workflow includes automatic Pages enablement. GitHub Pages still needs the repository Pages site to be configured for GitHub Actions if it has not already been enabled.
 
 ## Important: backend functionality
 
