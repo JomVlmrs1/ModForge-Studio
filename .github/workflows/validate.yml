@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   validate:
-    name: Validate frontend files
+    name: Validate frontend and API files
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -25,10 +25,15 @@ jobs:
         run: |
           node --check public/app.js
           node --check public/kaupenjoe-elements.js
+          node --check public/project-integrity.js
+          node --input-type=module --check < api/generate.js
       - name: Verify website assets
         run: |
           test -s public/index.html
           test -s public/style.css
           test -s public/kaupenjoe-elements.css
+          test -s public/project-integrity.css
+          test -s public/project-integrity.js
           test -s api/generate.js
+          grep -q 'project-integrity.js' public/index.html
           echo "All required ModForge Studio files are present."
