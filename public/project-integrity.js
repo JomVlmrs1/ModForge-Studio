@@ -279,7 +279,7 @@
     const buttons = [$('buildJarBtn'), $('buildJarSourceBtn')].filter(Boolean);
     buttons.forEach(button => { button.disabled = true; button.title = 'Checking the Gradle build service…'; });
     try {
-      const response = await fetch('https://modforge-java-builder-production.up.railway.app/health', { cache: 'no-store' });
+      const response = await fetch('https://modforge-studio-production.up.railway.app/health', { cache: 'no-store' });
       const ready = response.ok;
       buttons.forEach(button => { button.disabled = !ready; button.title = ready ? 'Compile and download the installable Minecraft Java mod JAR' : 'The build service is not ready yet'; });
     } catch (_) {
