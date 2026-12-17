@@ -89,15 +89,32 @@
     const zip = new JSZip();
     for (const element of elements) {
       if (!element.texture || !String(element.texture).startsWith('data:image/')) continue;
+      const id = safeAssetName(element.id).toLowerCase();
       const kind = element.type === 'block' ? 'block' : 'item';
-      zip.file(root + '/src/main/resources/assets/' + namespace + '/textures/' + kind + '/' + safeAssetName(element.id) + '.png', element.texture.split(',')[1], { base64: true });
+      zip.file(root + '/src/main/resources/assets/' + namespace + '/textures/' + kind + '/' + id + '.png', element.texture.split(',')[1], { base64: true });
+      if (kind === 'block') {
+        zip.file(root + '/src/main/resources/assets/' + namespace + '/models/block/' + id + '.json',
+          JSON.stringify({ parent: 'minecraft:block/cube_all', textures: { all: namespace + ':block/' + id } }, null, 2));
+        zip.file(root + '/src/main/resources/assets/' + namespace + '/blockstates/' + id + '.json',
+          JSON.stringify({ variants: { '': { model: namespace + ':block/' + id } } }, null, 2));
+      } else {
+        zip.file(root + '/src/main/resources/assets/' + namespace + '/models/item/' + id + '.json',
+          JSON.stringify({ parent: 'minecraft:item/generated', textures: { layer0: namespace + ':item/' + id } }, null, 2));
+      }
     }
+    const soundEvents = {};
     for (const [index, sound] of sounds.entries()) {
       if (!sound.data) continue;
       const filename = safeAssetName(sound.name || ('sound_' + index + '.ogg'));
+      const eventId = filename.replace(/\.ogg$/i, '').toLowerCase();
       const path = root + '/src/main/resources/assets/' + namespace + '/sounds/' + filename;
       const base64 = String(sound.data).includes(',') ? String(sound.data).split(',').pop() : String(sound.data);
-      zip.file(path, base64, { base64: true }); manifest.sounds.push({ name: sound.name || filename, file: path });
+      zip.file(path, base64, { base64: true });
+      manifest.sounds.push({ name: sound.name || filename, file: path });
+      soundEvents[eventId] = { sounds: [{ name: namespace + ':' + eventId }] };
+    }
+    if (Object.keys(soundEvents).length) {
+      zip.file(root + '/src/main/resources/assets/' + namespace + '/sounds.json', JSON.stringify(soundEvents, null, 2));
     }
     for (const model of modforgeModels) {
       const type = model.type === 'block' ? 'block' : 'item';
