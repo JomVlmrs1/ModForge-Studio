@@ -268,19 +268,97 @@
       if (totalBytes > 1800000) throw new Error('The generated source project is too large to safely store in this browser. Reduce the requested features.');
       generatedFiles = cleaned; selectedPath = generatedFiles[0].path;
       renderSource(); switchView('source');
-      toast('Java source generated. Export the source ZIP to build it with Gradle.');
+      toast('Java source generated. Build & download the installable JAR when ready.');
     } catch (error) {
       toast(error.message || 'Generation failed');
     } finally {
       button.disabled = false; button.textContent = originalText;
     }
   };
+  async function buildModJar() {
+    if (!Array.isArray(generatedFiles) || !generatedFiles.length) {
+      toast('Generate Java source first, then build your mod JAR.'); return;
+    }
+    const buttons = [$('buildJarBtn'), $('buildJarSourceBtn')].filter(Boolean);
+    const previous = buttons.map(button => ({ button, text: button.textContent, disabled: button.disabled }));
+    buttons.forEach(button => { button.disabled = true; button.textContent = 'Building JAR…'; });
+    try {
+      const namespace = safeAssetName($('modId').value || 'my_mod').toLowerCase();
+      const fileMap = new Map();
+      for (const file of generatedFiles) {
+        const path = safeProjectPath(file.path);
+        if (!path || typeof file.content !== 'string') throw new Error('A generated source file has an invalid path or content.');
+        fileMap.set(path, file.content);
+      }
+      const assets = [];
+      for (const element of elements) {
+        const id = safeAssetName(element.id).toLowerCase();
+        const kind = element.type === 'block' ? 'block' : 'item';
+        if (element.texture && String(element.texture).startsWith('data:image/')) {
+          assets.push({ path: 'src/main/resources/assets/' + namespace + '/textures/' + kind + '/' + id + '.png', base64: String(element.texture).split(',').pop() });
+        }
+        if (kind === 'block') {
+          fileMap.set('src/main/resources/assets/' + namespace + '/models/block/' + id + '.json',
+            JSON.stringify({ parent: 'minecraft:block/cube_all', textures: { all: namespace + ':block/' + id } }, null, 2));
+          fileMap.set('src/main/resources/assets/' + namespace + '/blockstates/' + id + '.json',
+            JSON.stringify({ variants: { '': { model: namespace + ':block/' + id } } }, null, 2));
+        } else {
+          fileMap.set('src/main/resources/assets/' + namespace + '/models/item/' + id + '.json',
+            JSON.stringify({ parent: 'minecraft:item/generated', textures: { layer0: namespace + ':item/' + id } }, null, 2));
+        }
+      }
+      for (const model of modforgeModels) {
+        const type = model.type === 'block' ? 'block' : 'item';
+        fileMap.set('src/main/resources/assets/' + namespace + '/models/' + type + '/' + safeAssetName(model.name) + '.json',
+          JSON.stringify(model.source || modelJson(model), null, 2));
+      }
+      const soundEvents = {};
+      for (const [index, sound] of sounds.entries()) {
+        if (!sound.data) continue;
+        const filename = safeAssetName(sound.name || ('sound_' + index + '.ogg'));
+        const eventId = filename.replace(/\\.ogg$/i, '').toLowerCase();
+        const base64 = String(sound.data).includes(',') ? String(sound.data).split(',').pop() : String(sound.data);
+        assets.push({ path: 'src/main/resources/assets/' + namespace + '/sounds/' + filename, base64 });
+        soundEvents[eventId] = { sounds: [{ name: namespace + ':' + eventId }] };
+      }
+      if (Object.keys(soundEvents).length) {
+        fileMap.set('src/main/resources/assets/' + namespace + '/sounds.json', JSON.stringify(soundEvents, null, 2));
+      }
+      const files = Array.from(fileMap, ([path, content]) => ({ path, content }));
+      const response = await fetch('https://modforge-java-builder-production.up.railway.app/build', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: $('modName').value, modId: namespace, loader: $('loader').value,
+          minecraftVersion: $('mcVersion').value, javaVersion: $('javaVersion')?.value || '21',
+          files, assets
+        })
+      });
+      if (!response.ok) {
+        let error = {};
+        try { error = await response.json(); } catch (_) {}
+        throw new Error(error.error || ('Build failed (HTTP ' + response.status + ').'));
+      }
+      const blob = await response.blob();
+      if (blob.size < 4 || blob.type !== 'application/java-archive') {
+        throw new Error('The build service did not return a valid Java archive. No file was downloaded.');
+      }
+      const disposition = response.headers.get('Content-Disposition') || '';
+      const match = disposition.match(/filename="([^"]+)"/i);
+      const filename = match ? match[1] : namespace + '-' + $('mcVersion').value + '.jar';
+      downloadBlob(blob, filename);
+      toast('Gradle build succeeded. Install the downloaded JAR in your Minecraft mods folder.');
+    } catch (error) {
+      toast(error.message || 'The mod could not be built.');
+    } finally {
+      previous.forEach(item => { item.button.disabled = !generatedFiles.length; item.button.textContent = item.text; });
+    }
+  }
   document.querySelectorAll('#loader option, #newLoader option').forEach(option => {
     if (!['Fabric', 'Forge', 'NeoForge', 'Quilt'].includes(option.value || option.textContent.trim())) {
       option.disabled = true;
       if (!option.textContent.includes('not supported yet')) option.textContent += ' — not supported yet';
     }
   });
-  $('exportBtn').onclick = exportProject; $('downloadAll').onclick = exportProject; $('generateProject').onclick = generateJava;
+  $('exportBtn').onclick = exportProject; $('downloadAll').onclick = exportProject; $('buildJarBtn').onclick = buildModJar; $('buildJarSourceBtn').onclick = buildModJar; $('generateProject').onclick = generateJava;
   renderRecipes(); renderSounds(); renderModelList();
 })();
