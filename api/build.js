@@ -1,8 +1,9 @@
 import { config } from 'hatchable';
 
 export const access = 'public';
-export const methods = ['GET', 'POST'];
+export const methods = ['GET', 'POST', 'OPTIONS'];
 
+const ALLOWED_ORIGINS = new Set(['https://jomvlmrs1.github.io']);
 const WORKER = 'https://modforge-studio-production.up.railway.app';
 
 async function workerRequest(path, options = {}) {
@@ -16,6 +17,14 @@ async function workerRequest(path, options = {}) {
 }
 
 export default async function (req, res) {
+  const origin = req.headers.origin;
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  }
+  if (req.method === 'OPTIONS') return res.status(204).send('');
   try {
     if (req.method === 'POST') {
       const body = req.body || {};
