@@ -21,12 +21,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Check JavaScript syntax
+      - name: Check JavaScript and Python syntax
         run: |
           node --check public/app.js
           node --check public/kaupenjoe-elements.js
           node --check public/project-integrity.js
-          node --input-type=module --check < api/generate.js
+          python -m py_compile .github/scripts/generate_mod.py
       - name: Verify website assets
         run: |
           test -s public/index.html
@@ -34,6 +34,7 @@ jobs:
           test -s public/kaupenjoe-elements.css
           test -s public/project-integrity.css
           test -s public/project-integrity.js
-          test -s api/generate.js
           grep -q 'project-integrity.js' public/index.html
+          test -s .github/workflows/build-mod.yml
+          test -s .github/scripts/generate_mod.py
           echo "All required ModForge Studio files are present."
