@@ -1,4 +1,4 @@
-/* Project integrity, portable archives and automatic GitHub Actions builds. */
+/* Project integrity, portable archives and editor consistency. */
 (() => {
   const safeAssetName = value => String(value || 'asset').replace(/[^a-z0-9_.-]/gi, '_').replace(/\.\.+/g, '_');
   const safeProjectPath = value => {
@@ -21,7 +21,7 @@
     try {
       localStorage.setItem('modforge_models', JSON.stringify(modforgeModels));
       localStorage.setItem('modforge_generated_files', JSON.stringify(generatedFiles));
-    } catch (error) { toast('Browser storage is full. Remove unused assets or save a project backup.'); }
+    } catch (error) { toast('Browser storage is full. Export a source ZIP to keep a backup.'); }
   };
   renderRecipes = function () {
     const box = $('recipeList'); if (!box) return; box.innerHTML = '';
@@ -40,6 +40,7 @@
       const row = document.createElement('div'); row.className = 'asset-row';
       const label = document.createElement('span'); label.textContent = sound.name + ' · OGG sound';
       const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Remove';
+      remove.setAttribute('aria-label', 'Remove sound ' + sound.name);
       remove.onclick = () => { sounds.splice(index, 1); persist(); renderSounds(); toast('Sound removed'); };
       row.append(label, remove); box.appendChild(row);
     });
@@ -91,7 +92,9 @@
           const asset = zip.file(expected) || Object.values(zip.files).find(entry => !entry.dir && entry.name.endsWith('/textures/' + kind + '/' + safeAssetName(element.id) + '.png'));
           if (asset) element.texture = 'data:image/png;base64,' + await asset.async('base64');
         }
-        for (const sound of (data.sounds || [])) if (sound.file && zip.file(sound.file)) sound.data = await zip.file(sound.file).async('base64');
+        for (const sound of (data.sounds || [])) {
+          if (sound.file && zip.file(sound.file)) sound.data = await zip.file(sound.file).async('base64');
+        }
         const loadedFiles = [];
         for (const path of (data.generatedFiles || [])) {
           const safePath = safeProjectPath(path), entry = safePath && zip.file(root + '/' + safePath);
@@ -123,131 +126,151 @@
     originalCreateProject();
     if ($('projectModal').classList.contains('hidden')) { modforgeModels.splice(0, modforgeModels.length); saveModels(); }
   };
-
-  const OWNER = 'JomVlmrs1', REPO = 'ModForge-Studio', API = 'https://api.github.com';
-  const tokenKey = 'modforge_github_token';
-  const headers = token => ({'Accept':'application/vnd.github+json','Authorization':'Bearer '+token,'X-GitHub-Api-Version':'2022-11-28'});
-  const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-  async function githubFetch(url, token, options={}) {
-    const response = await fetch(url, {...options, headers:{...headers(token),...(options.headers||{})}});
-    if (!response.ok) {
-      let detail = ''; try { const body = await response.json(); detail = body.message || ''; } catch (_) {}
-      throw new Error('GitHub API ('+response.status+') '+(detail || response.statusText));
+  generateJava = async function () {
+    if (!['Fabric', 'Forge', 'NeoForge', 'Quilt'].includes($('loader').value)) {
+      toast('AI source generation currently supports Fabric, Forge, NeoForge and Quilt only. Choose one of these loaders.'); return;
     }
-    return response;
-  }
-  async function getToken() {
-    let token = sessionStorage.getItem(tokenKey);
-    if (token) return token;
-    token = prompt('Connect GitHub to build your JAR automatically. Paste a fine-grained GitHub token for JomVlmrs1/ModForge-Studio. Required permissions: Contents Read and write; Actions Read-only. The token stays in this browser tab session.');
-    if (!token) throw new Error('GitHub connection cancelled.');
-    token = token.trim();
-    const check = await githubFetch(API+'/repos/'+OWNER+'/'+REPO, token);
-    const repoInfo = await check.json();
-    if (!repoInfo.permissions?.push) throw new Error('This GitHub token does not have write access to the repository.');
-    sessionStorage.setItem(tokenKey, token);
-    return token;
-  }
-  function buildRequest() {
-    const name = $('modName').value.trim(), modId = $('modId').value.trim().toLowerCase();
-    const ideaField = $('idea');
-    const enteredIdea = ideaField ? ideaField.value.trim() : '';
-    const idea = enteredIdea || ('Create a clean, minimal starter mod named ' + name + ' for Minecraft Java Edition. Set up the correct ' + $('loader').value + ' entrypoint, mod metadata, and a working installable JAR for Minecraft ' + $('mcVersion').value + '. The user has not specified custom gameplay features, so do not invent extra features; provide a valid starter mod structure and a clear README explaining how to extend it.');
-    if (!name || !/^[a-z0-9_]+$/.test(modId)) throw new Error('Enter a mod name and a valid lowercase mod ID.');
-    const javaVersion = String($('javaVersion').value);
-    if (!['17','21','25'].includes(javaVersion)) throw new Error('Choose Java 17, 21 or 25.');
-    return {name,modId,loader:$('loader').value,minecraftVersion:$('mcVersion').value,packageName:$('packageName').value.trim()||'com.example.'+modId,idea,javaVersion,side:$('modSide').value,createdAt:new Date().toISOString()};
-  }
-  const buildProgress = (percent, message, state='active') => {
-    const panel = $('buildProgress'), fill = $('buildProgressFill'), label = $('buildProgressLabel'), value = $('buildProgressValue');
-    if (!panel || !fill || !label || !value) return;
-    panel.hidden = false;
-    panel.dataset.state = state;
-    fill.style.width = Math.max(0,Math.min(100,percent))+'%';
-    label.textContent = message;
-    value.textContent = Math.round(percent)+'%';
-    panel.setAttribute('aria-valuenow',String(Math.round(percent)));
-  };
-  async function automaticBuild() {
-    const button = $('buildJarBtn'); button.disabled = true; button.textContent = 'Connecting…';
-    buildProgress(2,'Connecting to GitHub Actions…');
+    const name = $('modName').value.trim(), modId = $('modId').value.trim();
+    const idea = $('idea').value.trim() || 'A Minecraft mod containing: ' + elements.map(element => element.name + ' (' + element.type + ')').join(', ');
+    if (!name || !/^[a-z][a-z0-9_]{1,47}$/.test(modId)) { toast('Check the mod name and ID before generating.'); return; }
+    const button = $('generateProject'), originalText = button.textContent;
+    button.disabled = true; button.textContent = 'Generating source…';
     try {
-      const request = buildRequest();
-      const token = await getToken();
-      buildProgress(5,'Submitting your mod build request…');
-      button.textContent = 'Submitting build…';
-      const fileName = 'request-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.json';
-      const path = 'mod-requests/'+fileName;
-      const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(request,null,2))));
-      const created = await githubFetch(API+'/repos/'+OWNER+'/'+REPO+'/contents/'+path, token, {
-        method:'PUT',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({message:'Start automatic ModForge JAR build',content:encoded,branch:'main'})
+      const response = await fetch('https://modforge-studio-ss8e.hatchable.site/api/generate', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name, modId, packageName: $('packageName').value, version: $('mcVersion').value,
+          loader: $('loader').value, side: $('modSide').value, javaVersion: $('javaVersion').value,
+          features: ['items','blocks','food','tools','armor','recipes','ores','mobs','biomes','commands','keybinds','gui'],
+          idea
+        })
       });
-      const commit = await created.json();
-      toast('Build request submitted. Follow the live build bar below.');
-      let run = null, lastStep = '';
-      for (let i=0;i<90;i++) {
-        await delay(8000);
-        const response = await githubFetch(API+'/repos/'+OWNER+'/'+REPO+'/actions/runs?event=push&head_sha='+commit.commit.sha+'&per_page=10',token);
-        const data = await response.json();
-        run = (data.workflow_runs||[]).find(item => item.path === '.github/workflows/build-mod.yml') || (data.workflow_runs||[])[0];
-        if (run) {
-          let percent = run.status === 'completed' ? 92 : 12;
-          let message = run.status === 'queued' ? 'Build queued — waiting for a GitHub runner…' : 'GitHub Actions is preparing the build…';
-          try {
-            const jobResponse = await githubFetch(API+'/repos/'+OWNER+'/'+REPO+'/actions/runs/'+run.id+'/jobs?per_page=100',token);
-            const jobData = await jobResponse.json();
-            const steps = (jobData.jobs||[]).flatMap(job => job.steps||[]);
-            const completed = steps.filter(step => step.status === 'completed').length;
-            const active = steps.find(step => step.status === 'in_progress');
-            if (steps.length) percent = Math.max(12,Math.min(90,12+78*(completed+(active?0.5:0))/steps.length));
-            if (active) message = 'Building: '+active.name;
-            else if (completed) message = 'Build progress: '+completed+' of '+steps.length+' steps completed';
-            if (steps.length && message !== lastStep) lastStep = message;
-          } catch (jobError) { /* Keep run-level progress if job details are temporarily unavailable. */ }
-          buildProgress(percent,message);
-          button.textContent = 'Building… '+Math.round(percent)+'%';
-          if (run.status === 'completed') break;
+      let data = {};
+      try { data = await response.json(); } catch (parseError) { throw new Error('The generator returned an unreadable response. Try again.'); }
+      if (!response.ok) throw new Error(data.error || ('Generation failed (HTTP ' + response.status + ').'));
+      let raw = String(data.result || '').trim();
+      raw = raw.replace(/^[\x60]{3}(?:json)?\s*/i, '').replace(/\s*[\x60]{3}$/, '');
+      const start = raw.indexOf('{'), end = raw.lastIndexOf('}');
+      if (start < 0 || end <= start) throw new Error('The AI response did not contain a valid project manifest. Try a shorter mod description.');
+      const project = JSON.parse(raw.slice(start, end + 1));
+      if (!Array.isArray(project.files) || !project.files.length) throw new Error('The generated project did not include any source files.');
+      if (project.files.length > 60) throw new Error('The generated project contains too many files. Simplify the requested features.');
+      let totalBytes = 0;
+      const cleaned = project.files.map(file => {
+        const path = safeProjectPath(file.path);
+        if (!path || path.startsWith('.git/') || path.startsWith('.github/')) throw new Error('The generated project contains an unsafe file path.');
+        if (typeof file.content !== 'string') throw new Error('A generated source file has invalid content.');
+        totalBytes += new Blob([file.content]).size;
+        return { path, content: file.content };
+      });
+      if (totalBytes > 1800000) throw new Error('The generated source project is too large to safely store in this browser. Reduce the requested features.');
+      generatedFiles = cleaned; selectedPath = generatedFiles[0].path;
+      renderSource(); switchView('source');
+      toast('Java source generated. Build & download the installable JAR when ready.');
+    } catch (error) {
+      toast(error.message || 'Generation failed');
+    } finally {
+      button.disabled = false; button.textContent = originalText;
+    }
+  };
+  window.modForgeRefreshBuildAvailability = function () {
+    const button = $('buildJarBtn');
+    if (!button) return;
+    const hasSource = Array.isArray(generatedFiles) && generatedFiles.length > 0;
+    button.disabled = false;
+    button.title = hasSource ? 'Compile and download the installable Minecraft Java mod JAR' : 'Available — generate Java source or load a saved source project before building';
+  };
+  async function buildModJar() {
+    if (!Array.isArray(generatedFiles) || !generatedFiles.length) {
+      toast('Generate Java source first, then build your mod JAR.'); return;
+    }
+    const buttons = [$('buildJarBtn')].filter(Boolean);
+    const previous = buttons.map(button => ({ button, text: button.textContent, disabled: button.disabled }));
+    buttons.forEach(button => { button.disabled = true; button.textContent = 'Building JAR…'; });
+    try {
+      const namespace = safeAssetName($('modId').value || 'my_mod').toLowerCase();
+      const fileMap = new Map();
+      for (const file of generatedFiles) {
+        const path = safeProjectPath(file.path);
+        if (!path || typeof file.content !== 'string') throw new Error('A generated source file has an invalid path or content.');
+        fileMap.set(path, file.content);
+      }
+      const assets = [];
+      for (const element of elements) {
+        const id = safeAssetName(element.id).toLowerCase();
+        const kind = element.type === 'block' ? 'block' : 'item';
+        if (element.texture && String(element.texture).startsWith('data:image/')) {
+          assets.push({ path: 'src/main/resources/assets/' + namespace + '/textures/' + kind + '/' + id + '.png', base64: String(element.texture).split(',').pop() });
+        }
+        if (kind === 'block') {
+          fileMap.set('src/main/resources/assets/' + namespace + '/models/block/' + id + '.json',
+            JSON.stringify({ parent: 'minecraft:block/cube_all', textures: { all: namespace + ':block/' + id } }, null, 2));
+          fileMap.set('src/main/resources/assets/' + namespace + '/blockstates/' + id + '.json',
+            JSON.stringify({ variants: { '': { model: namespace + ':block/' + id } } }, null, 2));
         } else {
-          buildProgress(8,'Waiting for GitHub Actions to start…');
-          button.textContent = 'Waiting for runner…';
+          fileMap.set('src/main/resources/assets/' + namespace + '/models/item/' + id + '.json',
+            JSON.stringify({ parent: 'minecraft:item/generated', textures: { layer0: namespace + ':item/' + id } }, null, 2));
         }
       }
-      if (!run) throw new Error('No workflow run was found yet. Check the GitHub Actions page for this commit.');
-      if (run.status !== 'completed') throw new Error('The build is still running. Open the workflow run to follow progress: '+run.html_url);
-      if (run.conclusion !== 'success') throw new Error('The build failed. Open the workflow run for the exact failed step: '+run.html_url);
-      buildProgress(94,'Build successful — retrieving the compiled JAR…');
-      button.textContent = 'Preparing JAR…';
-      const artifactsResponse = await githubFetch(API+'/repos/'+OWNER+'/'+REPO+'/actions/runs/'+run.id+'/artifacts',token);
-      const artifacts = (await artifactsResponse.json()).artifacts || [];
-      const artifact = artifacts.find(a => a.name.endsWith('-jar') && !a.expired);
-      if (!artifact) throw new Error('Build succeeded but no JAR artifact was published. Open: '+run.html_url);
-      buildProgress(97,'Downloading and extracting the JAR…');
-      const zipResponse = await githubFetch(API+'/repos/'+OWNER+'/'+REPO+'/actions/artifacts/'+artifact.id+'/zip',token);
-      const zip = await zipResponse.blob();
-      if (!window.JSZip) throw new Error('The JAR archive reader did not load. Check your internet connection and retry.');
-      const archive = await JSZip.loadAsync(zip);
-      const jarEntry = Object.values(archive.files).find(entry => !entry.dir && entry.name.toLowerCase().endsWith('.jar'));
-      if (!jarEntry) throw new Error('The artifact did not contain a .jar file.');
-      const jar = await jarEntry.async('blob');
-      downloadBlob(jar,jarEntry.name.split('/').pop());
-      buildProgress(100,'Success! Your compiled .jar has been downloaded.','success');
-      toast('Success! Your compiled Minecraft mod JAR is downloading.');
-      button.textContent = 'Build JAR again';
+      for (const model of modforgeModels) {
+        const type = model.type === 'block' ? 'block' : 'item';
+        fileMap.set('src/main/resources/assets/' + namespace + '/models/' + type + '/' + safeAssetName(model.name) + '.json',
+          JSON.stringify(model.source || modelJson(model), null, 2));
+      }
+      const soundEvents = {};
+      for (const [index, sound] of sounds.entries()) {
+        if (!sound.data) continue;
+        const filename = safeAssetName(sound.name || ('sound_' + index + '.ogg'));
+        const eventId = filename.replace(/\\.ogg$/i, '').toLowerCase();
+        const base64 = String(sound.data).includes(',') ? String(sound.data).split(',').pop() : String(sound.data);
+        assets.push({ path: 'src/main/resources/assets/' + namespace + '/sounds/' + filename, base64 });
+        soundEvents[eventId] = { sounds: [{ name: namespace + ':' + eventId }] };
+      }
+      if (Object.keys(soundEvents).length) {
+        fileMap.set('src/main/resources/assets/' + namespace + '/sounds.json', JSON.stringify(soundEvents, null, 2));
+      }
+      const files = Array.from(fileMap, ([path, content]) => ({ path, content }));
+      const response = await fetch(window.modForgeApiUrl('/api/build'), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: $('modName').value, modId: namespace, loader: $('loader').value,
+          minecraftVersion: $('mcVersion').value, javaVersion: $('javaVersion')?.value || '21',
+          files, assets
+        })
+      });
+      const created = await response.json().catch(() => ({}));
+      if (!response.ok || !created.jobId) throw new Error(created.error || ('Build could not start (HTTP ' + response.status + ').'));
+      let result = null;
+      for (let attempt = 0; attempt < 130; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        const statusResponse = await fetch(window.modForgeApiUrl('/api/build?jobId=' + encodeURIComponent(created.jobId)), { cache: 'no-store' });
+        result = await statusResponse.json().catch(() => ({}));
+        if (!statusResponse.ok) throw new Error(result.error || 'Could not read the build status.');
+        if (result.status === 'succeeded') break;
+        if (result.status === 'failed') throw new Error(result.error || 'Gradle could not compile this mod project.');
+        buttons.forEach(button => { button.textContent = 'Compiling JAR… ' + Math.min(99, Math.round((attempt + 1) / 130 * 100)) + '%'; });
+      }
+      if (!result || result.status !== 'succeeded') throw new Error('The build is taking longer than expected. Your build job may still be running; try again shortly.');
+      const downloadResponse = await fetch(window.modForgeApiUrl('/api/build?jobId=' + encodeURIComponent(created.jobId) + '&download=1'), { cache: 'no-store' });
+      if (!downloadResponse.ok) {
+        const error = await downloadResponse.json().catch(() => ({}));
+        throw new Error(error.error || 'The compiled JAR could not be downloaded.');
+      }
+      const blob = await downloadResponse.blob();
+      if (blob.size < 4 || blob.type !== 'application/java-archive') {
+        throw new Error('The build service did not return a valid Java archive. No file was downloaded.');
+      }
+      const disposition = downloadResponse.headers.get('Content-Disposition') || '';
+      const match = disposition.match(/filename="([^"]+)"/i);
+      const filename = match ? match[1] : result.filename || namespace + '-' + $('mcVersion').value + '.jar';
+      downloadBlob(blob, filename);
+      toast('Gradle build succeeded. Install the downloaded JAR in your Minecraft mods folder.');
     } catch (error) {
-      buildProgress(0,'Build error: '+(error.message || 'Automatic build could not start.'),'error');
-      toast(error.message || 'Automatic build could not start.');
-      button.textContent = 'Retry JAR build';
-      console.error(error);
-    } finally { button.disabled = false; }
+      toast(error.message || 'The mod could not be built.');
+    } finally {
+      previous.forEach(item => { item.button.disabled = !(Array.isArray(generatedFiles) && generatedFiles.length); item.button.textContent = item.text; });
+    }
   }
-  generateJava = automaticBuild;
-  window.modForgeRefreshBuildAvailability = function () {
-    const button = $('buildJarBtn'); if (!button) return;
-    button.disabled = false;
-    button.title = 'Automatically generate, compile and download your Minecraft Java mod JAR using GitHub Actions.';
-  };
-  async function buildModJar() { return automaticBuild(); }
   document.querySelectorAll('#loader option, #newLoader option').forEach(option => {
     if (!['Fabric', 'Forge', 'NeoForge', 'Quilt'].includes(option.value || option.textContent.trim())) {
       option.disabled = true;
@@ -255,8 +278,6 @@
     }
   });
   $('buildJarBtn').disabled = false;
-  $('buildJarBtn').textContent = 'Build & download JAR';
-  $('buildJarBtn').onclick = buildModJar; $('generateProject').textContent = 'Generate & build JAR';
-  $('generateProject').onclick = generateJava;
+  $('buildJarBtn').onclick = buildModJar; $('generateProject').onclick = generateJava;
   renderRecipes(); renderSounds(); renderModelList();
 })();
