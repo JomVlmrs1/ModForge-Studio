@@ -132,7 +132,8 @@ app.post('/build', async (req, res) => {
     res.setHeader('X-ModForge-Loader', String(body.loader));
     res.setHeader('X-ModForge-Minecraft-Version', String(body.minecraftVersion || ''));
     res.setHeader('X-ModForge-Build-Log', Buffer.from(log.slice(-5000)).toString('base64'));
-    return res.sendFile(jar.full);
+    await new Promise((resolve, reject) => res.sendFile(jar.full, error => error ? reject(error) : resolve()));
+    return;
   } catch (error) {
     const message = String(error && error.message || error);
     return res.status(422).json({ error: message.slice(0, 18000) });
