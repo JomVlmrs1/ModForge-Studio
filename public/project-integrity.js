@@ -157,11 +157,23 @@
     if (!['17','21','25'].includes(javaVersion)) throw new Error('Choose Java 17, 21 or 25.');
     return {name,modId,loader:$('loader').value,minecraftVersion:$('mcVersion').value,packageName:$('packageName').value.trim()||'com.example.'+modId,idea,javaVersion,side:$('modSide').value,createdAt:new Date().toISOString()};
   }
+  const buildProgress = (percent, message, state='active') => {
+    const panel = $('buildProgress'), fill = $('buildProgressFill'), label = $('buildProgressLabel'), value = $('buildProgressValue');
+    if (!panel || !fill || !label || !value) return;
+    panel.hidden = false;
+    panel.dataset.state = state;
+    fill.style.width = Math.max(0,Math.min(100,percent))+'%';
+    label.textContent = message;
+    value.textContent = Math.round(percent)+'%';
+    panel.setAttribute('aria-valuenow',String(Math.round(percent)));
+  };
   async function automaticBuild() {
     const button = $('buildJarBtn'); button.disabled = true; button.textContent = 'Connecting…';
+    buildProgress(2,'Connecting to GitHub Actions…');
     try {
       const request = buildRequest();
       const token = await getToken();
+      buildProgress(5,'Submitting your mod build request…');
       button.textContent = 'Submitting build…';
       const fileName = 'request-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.json';
       const path = 'mod-requests/'+fileName;
@@ -171,36 +183,58 @@
         body:JSON.stringify({message:'Start automatic ModForge JAR build',content:encoded,branch:'main'})
       });
       const commit = await created.json();
-      toast('Build request submitted. Waiting for GitHub Actions…');
-      button.textContent = 'Build queued…';
-      let run = null;
+      toast('Build request submitted. Follow the live build bar below.');
+      let run = null, lastStep = '';
       for (let i=0;i<90;i++) {
         await delay(8000);
         const response = await githubFetch(API+'/repos/'+OWNER+'/'+REPO+'/actions/runs?event=push&head_sha='+commit.commit.sha+'&per_page=10',token);
         const data = await response.json();
         run = (data.workflow_runs||[]).find(item => item.path === '.github/workflows/build-mod.yml') || (data.workflow_runs||[])[0];
-        if (run && run.status === 'completed') break;
-        button.textContent = run ? 'Building… '+(run.status||'queued') : 'Waiting for runner…';
+        if (run) {
+          let percent = run.status === 'completed' ? 92 : 12;
+          let message = run.status === 'queued' ? 'Build queued — waiting for a GitHub runner…' : 'GitHub Actions is preparing the build…';
+          try {
+            const jobResponse = await githubFetch(API+'/repos/'+OWNER+'/'+REPO+'/actions/runs/'+run.id+'/jobs?per_page=100',token);
+            const jobData = await jobResponse.json();
+            const steps = (jobData.jobs||[]).flatMap(job => job.steps||[]);
+            const completed = steps.filter(step => step.status === 'completed').length;
+            const active = steps.find(step => step.status === 'in_progress');
+            if (steps.length) percent = Math.max(12,Math.min(90,12+78*(completed+(active?0.5:0))/steps.length));
+            if (active) message = 'Building: '+active.name;
+            else if (completed) message = 'Build progress: '+completed+' of '+steps.length+' steps completed';
+            if (steps.length && message !== lastStep) lastStep = message;
+          } catch (jobError) { /* Keep run-level progress if job details are temporarily unavailable. */ }
+          buildProgress(percent,message);
+          button.textContent = 'Building… '+Math.round(percent)+'%';
+          if (run.status === 'completed') break;
+        } else {
+          buildProgress(8,'Waiting for GitHub Actions to start…');
+          button.textContent = 'Waiting for runner…';
+        }
       }
       if (!run) throw new Error('No workflow run was found yet. Check the GitHub Actions page for this commit.');
       if (run.status !== 'completed') throw new Error('The build is still running. Open the workflow run to follow progress: '+run.html_url);
-      if (run.conclusion !== 'success') throw new Error('The automatic build failed. Open the run log to see the failed Gradle or generation step: '+run.html_url);
+      if (run.conclusion !== 'success') throw new Error('The build failed. Open the workflow run for the exact failed step: '+run.html_url);
+      buildProgress(94,'Build successful — retrieving the compiled JAR…');
       button.textContent = 'Preparing JAR…';
       const artifactsResponse = await githubFetch(API+'/repos/'+OWNER+'/'+REPO+'/actions/runs/'+run.id+'/artifacts',token);
       const artifacts = (await artifactsResponse.json()).artifacts || [];
       const artifact = artifacts.find(a => a.name.endsWith('-jar') && !a.expired);
       if (!artifact) throw new Error('Build succeeded but no JAR artifact was published. Open: '+run.html_url);
+      buildProgress(97,'Downloading and extracting the JAR…');
       const zipResponse = await githubFetch(API+'/repos/'+OWNER+'/'+REPO+'/actions/artifacts/'+artifact.id+'/zip',token);
       const zip = await zipResponse.blob();
-      if (!window.JSZip) throw new Error('The JAR archive reader did not load. Check your internet connection and retry; no ZIP will be downloaded as a substitute.');
+      if (!window.JSZip) throw new Error('The JAR archive reader did not load. Check your internet connection and retry.');
       const archive = await JSZip.loadAsync(zip);
       const jarEntry = Object.values(archive.files).find(entry => !entry.dir && entry.name.toLowerCase().endsWith('.jar'));
       if (!jarEntry) throw new Error('The artifact did not contain a .jar file.');
       const jar = await jarEntry.async('blob');
       downloadBlob(jar,jarEntry.name.split('/').pop());
+      buildProgress(100,'Success! Your compiled .jar has been downloaded.','success');
       toast('Success! Your compiled Minecraft mod JAR is downloading.');
       button.textContent = 'Build JAR again';
     } catch (error) {
+      buildProgress(0,'Build error: '+(error.message || 'Automatic build could not start.'),'error');
       toast(error.message || 'Automatic build could not start.');
       button.textContent = 'Retry JAR build';
       console.error(error);
