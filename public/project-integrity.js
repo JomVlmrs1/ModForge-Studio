@@ -128,11 +128,13 @@
     }
     const javaVersion = String(manifest.javaVersion).match(/^(8|17|21|25)$/) ? manifest.javaVersion : '21';
     const workflow = [
-      'name: Build Minecraft mod JAR',
+      'name: Build and publish Minecraft mod JAR',
       'on:',
       '  workflow_dispatch:',
       '  push:',
       "    paths: ['**/*.java', '**/*.gradle', 'gradle.properties', 'settings.gradle*', 'build.gradle*', 'src/**']",
+      'permissions:',
+      '  contents: write',
       'jobs:',
       '  build:',
       '    runs-on: ubuntu-latest',
@@ -143,9 +145,18 @@
       '          distribution: temurin',
       "          java-version: '" + javaVersion + "'",
       '      - uses: gradle/actions/setup-gradle@v4',
-      '      - name: Build mod',
+      '        with:',
+      "          gradle-version: '8.14'",
+      '      - name: Build mod JAR',
       '        run: gradle build --no-daemon',
-      '      - name: Upload compiled mod JAR',
+      '      - name: Publish direct JAR download',
+      '        uses: softprops/action-gh-release@v2',
+      '        with:',
+      "          tag_name: mod-build-" + namespace + "-${{ github.run_number }}",
+      "          name: " + namespace + " mod JAR build #${{ github.run_number }}",
+      '          files: "**/build/libs/*.jar"',
+      '          fail_on_unmatched_files: true',
+      '      - name: Keep workflow artifact backup',
       '        uses: actions/upload-artifact@v4',
       '        with:',
       "          name: modforge-" + namespace + "-jar",
@@ -156,14 +167,14 @@
     zip.file(root + '/.github/workflows/build-mod.yml', workflow);
     zip.file(root + '/modforge-project.json', JSON.stringify(manifest, null, 2));
     zip.file(root + '/README-MODFORGE.txt',
-      'MODFORGE STUDIO — SOURCE PROJECT\n\nThis is a source project archive, not a compiled mod JAR.\n\n' +
-      'BUILD A JAR WITH GITHUB ACTIONS\n1. Extract this folder and push its contents to a GitHub repository.\n' +
-      '2. Open the repository Actions tab and run "Build Minecraft mod JAR", or push a source change.\n' +
-      '3. Wait for the Gradle build to finish successfully.\n4. Download the "modforge-' + namespace + '-jar" workflow artifact.\n' +
+      'MODFORGE STUDIO — SOURCE PROJECT\n\nThis ZIP is the editable Gradle source project, not the compiled mod JAR.\n\n' +
+      'BUILD AND DOWNLOAD THE REAL JAR\n1. Extract the ZIP, open the inner mod folder, and push the CONTENTS of that folder to the repository root (the .github folder must be at the repository root).\n' +
+      '2. Open the repository Actions tab and run "Build and publish Minecraft mod JAR", or push a source change.\n' +
+      '3. Wait for the Gradle build to finish successfully.\n4. Open the repository Releases page and download the .jar file from the newest mod-build release. The Actions artifact backup is a ZIP; extract it to get the JAR. Backup artifact name: "modforge-' + namespace + '-jar" workflow artifact.\n' +
       '5. Install the resulting compatible JAR in the Minecraft instance mods folder with the matching loader.\n\n' +
       'The workflow requires a valid Gradle build project and correct loader/version dependencies. A successful GitHub Actions build confirms a JAR was produced; this ZIP itself is not installable.\n');
     const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
-    downloadBlob(blob, namespace + '-source-project.zip'); toast('Complete source project ZIP exported');
+    downloadBlob(blob, namespace + '-source-project.zip'); toast('Source ZIP exported. Build it with GitHub Actions to publish the installable .jar in Releases.');
   };
   importProjectFile = async function (file) {
     try {
