@@ -279,9 +279,10 @@
     const buttons = [$('buildJarBtn'), $('buildJarSourceBtn')].filter(Boolean);
     buttons.forEach(button => { button.disabled = true; button.title = 'Checking the Gradle build service…'; });
     try {
-      const response = await fetch('https://modforge-studio-production.up.railway.app/health', { cache: 'no-store' });
-      const ready = response.ok;
-      buttons.forEach(button => { button.disabled = !ready; button.title = ready ? 'Compile and download the installable Minecraft Java mod JAR' : 'The build service is not ready yet'; });
+      const response = await fetch('/api/build?health=1', { cache: 'no-store' });
+      const data = await response.json().catch(() => ({}));
+      const ready = response.ok && data.ok === true;
+      buttons.forEach(button => { button.disabled = !ready; button.title = ready ? 'Compile and download the installable Minecraft Java mod JAR' : 'The secure build service needs configuration'; });
     } catch (_) {
       buttons.forEach(button => { button.disabled = true; button.title = 'The build service is not connected yet'; });
     }
@@ -336,7 +337,7 @@
         fileMap.set('src/main/resources/assets/' + namespace + '/sounds.json', JSON.stringify(soundEvents, null, 2));
       }
       const files = Array.from(fileMap, ([path, content]) => ({ path, content }));
-      const response = await fetch('https://modforge-java-builder-production.up.railway.app/build', {
+      const response = await fetch('/api/build', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: $('modName').value, modId: namespace, loader: $('loader').value,
@@ -344,18 +345,31 @@
           files, assets
         })
       });
-      if (!response.ok) {
-        let error = {};
-        try { error = await response.json(); } catch (_) {}
-        throw new Error(error.error || ('Build failed (HTTP ' + response.status + ').'));
+      const created = await response.json().catch(() => ({}));
+      if (!response.ok || !created.jobId) throw new Error(created.error || ('Build could not start (HTTP ' + response.status + ').'));
+      let result = null;
+      for (let attempt = 0; attempt < 130; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        const statusResponse = await fetch('/api/build?jobId=' + encodeURIComponent(created.jobId), { cache: 'no-store' });
+        result = await statusResponse.json().catch(() => ({}));
+        if (!statusResponse.ok) throw new Error(result.error || 'Could not read the build status.');
+        if (result.status === 'succeeded') break;
+        if (result.status === 'failed') throw new Error(result.error || 'Gradle could not compile this mod project.');
+        buttons.forEach(button => { button.textContent = 'Compiling JAR… ' + Math.min(99, Math.round((attempt + 1) / 130 * 100)) + '%'; });
       }
-      const blob = await response.blob();
+      if (!result || result.status !== 'succeeded') throw new Error('The build is taking longer than expected. Your build job may still be running; try again shortly.');
+      const downloadResponse = await fetch('/api/build?jobId=' + encodeURIComponent(created.jobId) + '&download=1', { cache: 'no-store' });
+      if (!downloadResponse.ok) {
+        const error = await downloadResponse.json().catch(() => ({}));
+        throw new Error(error.error || 'The compiled JAR could not be downloaded.');
+      }
+      const blob = await downloadResponse.blob();
       if (blob.size < 4 || blob.type !== 'application/java-archive') {
         throw new Error('The build service did not return a valid Java archive. No file was downloaded.');
       }
-      const disposition = response.headers.get('Content-Disposition') || '';
+      const disposition = downloadResponse.headers.get('Content-Disposition') || '';
       const match = disposition.match(/filename="([^"]+)"/i);
-      const filename = match ? match[1] : namespace + '-' + $('mcVersion').value + '.jar';
+      const filename = match ? match[1] : result.filename || namespace + '-' + $('mcVersion').value + '.jar';
       downloadBlob(blob, filename);
       toast('Gradle build succeeded. Install the downloaded JAR in your Minecraft mods folder.');
     } catch (error) {
