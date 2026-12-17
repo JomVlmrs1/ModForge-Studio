@@ -1,0 +1,3 @@
+[ai]
+required = true
+description = "AI-assisted Minecraft Java mod source generation. Configure a supported AI provider in Hatchable Setup."
