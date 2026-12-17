@@ -74,108 +74,6 @@
     if (!['crafting', 'smelting', 'blasting', 'stonecutting'].includes(type)) { toast('Choose crafting, smelting, blasting or stonecutting'); return; }
     recipes.push({ name, type, status: 'blueprint' }); persist(); renderRecipes(); toast('Recipe blueprint added');
   };
-  exportProject = async function () {
-    if (!window.JSZip) { toast('ZIP export library did not load. Check your connection and retry.'); return; }
-    const namespace = safeAssetName($('modId').value || 'my_mod').toLowerCase(), root = namespace;
-    const manifest = {
-      format: 'modforge-project', schemaVersion: 2, exportedAt: new Date().toISOString(),
-      name: $('modName').value, modId: $('modId').value, loader: $('loader').value,
-      minecraftVersion: $('mcVersion').value, side: $('modSide').value,
-      javaVersion: $('javaVersion')?.value || '21', packageName: $('packageName')?.value || '',
-      idea: $('idea')?.value || '', elements: elements.map(({ texture, ...element }) => ({ ...element })),
-      recipes: recipes.map(recipe => ({ ...recipe })), sounds: [],
-      models: modforgeModels.map(model => ({ ...model })), generatedFiles: []
-    };
-    const zip = new JSZip();
-    for (const element of elements) {
-      if (!element.texture || !String(element.texture).startsWith('data:image/')) continue;
-      const id = safeAssetName(element.id).toLowerCase();
-      const kind = element.type === 'block' ? 'block' : 'item';
-      zip.file(root + '/src/main/resources/assets/' + namespace + '/textures/' + kind + '/' + id + '.png', element.texture.split(',')[1], { base64: true });
-      if (kind === 'block') {
-        zip.file(root + '/src/main/resources/assets/' + namespace + '/models/block/' + id + '.json',
-          JSON.stringify({ parent: 'minecraft:block/cube_all', textures: { all: namespace + ':block/' + id } }, null, 2));
-        zip.file(root + '/src/main/resources/assets/' + namespace + '/blockstates/' + id + '.json',
-          JSON.stringify({ variants: { '': { model: namespace + ':block/' + id } } }, null, 2));
-      } else {
-        zip.file(root + '/src/main/resources/assets/' + namespace + '/models/item/' + id + '.json',
-          JSON.stringify({ parent: 'minecraft:item/generated', textures: { layer0: namespace + ':item/' + id } }, null, 2));
-      }
-    }
-    const soundEvents = {};
-    for (const [index, sound] of sounds.entries()) {
-      if (!sound.data) continue;
-      const filename = safeAssetName(sound.name || ('sound_' + index + '.ogg'));
-      const eventId = filename.replace(/\.ogg$/i, '').toLowerCase();
-      const path = root + '/src/main/resources/assets/' + namespace + '/sounds/' + filename;
-      const base64 = String(sound.data).includes(',') ? String(sound.data).split(',').pop() : String(sound.data);
-      zip.file(path, base64, { base64: true });
-      manifest.sounds.push({ name: sound.name || filename, file: path });
-      soundEvents[eventId] = { sounds: [{ name: namespace + ':' + eventId }] };
-    }
-    if (Object.keys(soundEvents).length) {
-      zip.file(root + '/src/main/resources/assets/' + namespace + '/sounds.json', JSON.stringify(soundEvents, null, 2));
-    }
-    for (const model of modforgeModels) {
-      const type = model.type === 'block' ? 'block' : 'item';
-      const path = root + '/src/main/resources/assets/' + namespace + '/models/' + type + '/' + safeAssetName(model.name) + '.json';
-      zip.file(path, JSON.stringify(model.source || modelJson(model), null, 2));
-    }
-    for (const file of generatedFiles) {
-      const path = safeProjectPath(file.path);
-      if (!path || typeof file.content !== 'string') continue;
-      manifest.generatedFiles.push(path); zip.file(root + '/' + path, file.content);
-    }
-    const javaVersion = String(manifest.javaVersion).match(/^(8|17|21|25)$/) ? manifest.javaVersion : '21';
-    const workflow = [
-      'name: Build and publish Minecraft mod JAR',
-      'on:',
-      '  workflow_dispatch:',
-      '  push:',
-      "    paths: ['**/*.java', '**/*.gradle', 'gradle.properties', 'settings.gradle*', 'build.gradle*', 'src/**']",
-      'permissions:',
-      '  contents: write',
-      'jobs:',
-      '  build:',
-      '    runs-on: ubuntu-latest',
-      '    steps:',
-      '      - uses: actions/checkout@v4',
-      '      - uses: actions/setup-java@v4',
-      '        with:',
-      '          distribution: temurin',
-      "          java-version: '" + javaVersion + "'",
-      '      - uses: gradle/actions/setup-gradle@v4',
-      '        with:',
-      "          gradle-version: '8.14'",
-      '      - name: Build mod JAR',
-      '        run: gradle build --no-daemon',
-      '      - name: Publish direct JAR download',
-      '        uses: softprops/action-gh-release@v2',
-      '        with:',
-      "          tag_name: mod-build-" + namespace + "-${{ github.run_number }}",
-      "          name: " + namespace + " mod JAR build #${{ github.run_number }}",
-      '          files: "**/build/libs/*.jar"',
-      '          fail_on_unmatched_files: true',
-      '      - name: Keep workflow artifact backup',
-      '        uses: actions/upload-artifact@v4',
-      '        with:',
-      "          name: modforge-" + namespace + "-jar",
-      '          path: "**/build/libs/*.jar"',
-      '          if-no-files-found: error',
-      '          retention-days: 14'
-    ].join('\n');
-    zip.file(root + '/.github/workflows/build-mod.yml', workflow);
-    zip.file(root + '/modforge-project.json', JSON.stringify(manifest, null, 2));
-    zip.file(root + '/README-MODFORGE.txt',
-      'MODFORGE STUDIO — SOURCE PROJECT\n\nThis ZIP is the editable Gradle source project, not the compiled mod JAR.\n\n' +
-      'BUILD AND DOWNLOAD THE REAL JAR\n1. Extract the ZIP, open the inner mod folder, and push the CONTENTS of that folder to the repository root (the .github folder must be at the repository root).\n' +
-      '2. Open the repository Actions tab and run "Build and publish Minecraft mod JAR", or push a source change.\n' +
-      '3. Wait for the Gradle build to finish successfully.\n4. Open the repository Releases page and download the .jar file from the newest mod-build release. The Actions artifact backup is a ZIP; extract it to get the JAR. Backup artifact name: "modforge-' + namespace + '-jar" workflow artifact.\n' +
-      '5. Install the resulting compatible JAR in the Minecraft instance mods folder with the matching loader.\n\n' +
-      'The workflow requires a valid Gradle build project and correct loader/version dependencies. A successful GitHub Actions build confirms a JAR was produced; this ZIP itself is not installable.\n');
-    const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
-    downloadBlob(blob, namespace + '-source-project.zip'); toast('Source ZIP exported. Build it with GitHub Actions to publish the installable .jar in Releases.');
-  };
   importProjectFile = async function (file) {
     try {
       let data, zip = null, root = '';
@@ -275,23 +173,18 @@
       button.disabled = false; button.textContent = originalText;
     }
   };
-  window.modForgeRefreshBuildAvailability = async function () {
-    const buttons = [$('buildJarBtn'), $('buildJarSourceBtn')].filter(Boolean);
-    buttons.forEach(button => { button.disabled = true; button.title = 'Checking the Gradle build service…'; });
-    try {
-      const response = await fetch('/api/build?health=1', { cache: 'no-store' });
-      const data = await response.json().catch(() => ({}));
-      const ready = response.ok && data.ok === true;
-      buttons.forEach(button => { button.disabled = !ready; button.title = ready ? 'Compile and download the installable Minecraft Java mod JAR' : 'The secure build service needs configuration'; });
-    } catch (_) {
-      buttons.forEach(button => { button.disabled = true; button.title = 'The build service is not connected yet'; });
-    }
+  window.modForgeRefreshBuildAvailability = function () {
+    const button = $('buildJarBtn');
+    if (!button) return;
+    const hasSource = Array.isArray(generatedFiles) && generatedFiles.length > 0;
+    button.disabled = !hasSource;
+    button.title = hasSource ? 'Compile and download the installable Minecraft Java mod JAR' : 'Generate Java source first to build the installable JAR';
   };
   async function buildModJar() {
     if (!Array.isArray(generatedFiles) || !generatedFiles.length) {
       toast('Generate Java source first, then build your mod JAR.'); return;
     }
-    const buttons = [$('buildJarBtn'), $('buildJarSourceBtn')].filter(Boolean);
+    const buttons = [$('buildJarBtn')].filter(Boolean);
     const previous = buttons.map(button => ({ button, text: button.textContent, disabled: button.disabled }));
     buttons.forEach(button => { button.disabled = true; button.textContent = 'Building JAR…'; });
     try {
@@ -375,7 +268,7 @@
     } catch (error) {
       toast(error.message || 'The mod could not be built.');
     } finally {
-      previous.forEach(item => { item.button.disabled = !generatedFiles.length; item.button.textContent = item.text; });
+      previous.forEach(item => { item.button.disabled = !(Array.isArray(generatedFiles) && generatedFiles.length); item.button.textContent = item.text; });
     }
   }
   document.querySelectorAll('#loader option, #newLoader option').forEach(option => {
@@ -384,6 +277,6 @@
       if (!option.textContent.includes('not supported yet')) option.textContent += ' — not supported yet';
     }
   });
-  $('exportBtn').onclick = exportProject; $('downloadAll').onclick = exportProject; $('buildJarBtn').onclick = buildModJar; $('buildJarSourceBtn').onclick = buildModJar; $('generateProject').onclick = generateJava;
+  $('buildJarBtn').onclick = buildModJar; $('generateProject').onclick = generateJava;
   renderRecipes(); renderSounds(); renderModelList();
 })();
