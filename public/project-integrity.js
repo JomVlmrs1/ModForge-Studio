@@ -1,4 +1,4 @@
-/* Project integrity, portable archives and editor consistency. */
+/* Project integrity, portable archives and automatic GitHub Actions builds. */
 (() => {
   const safeAssetName = value => String(value || 'asset').replace(/[^a-z0-9_.-]/gi, '_').replace(/\.\.+/g, '_');
   const safeProjectPath = value => {
@@ -21,7 +21,7 @@
     try {
       localStorage.setItem('modforge_models', JSON.stringify(modforgeModels));
       localStorage.setItem('modforge_generated_files', JSON.stringify(generatedFiles));
-    } catch (error) { toast('Browser storage is full. Export a source ZIP to keep a backup.'); }
+    } catch (error) { toast('Browser storage is full. Remove unused assets or save a project backup.'); }
   };
   renderRecipes = function () {
     const box = $('recipeList'); if (!box) return; box.innerHTML = '';
@@ -40,7 +40,6 @@
       const row = document.createElement('div'); row.className = 'asset-row';
       const label = document.createElement('span'); label.textContent = sound.name + ' · OGG sound';
       const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Remove';
-      remove.setAttribute('aria-label', 'Remove sound ' + sound.name);
       remove.onclick = () => { sounds.splice(index, 1); persist(); renderSounds(); toast('Sound removed'); };
       row.append(label, remove); box.appendChild(row);
     });
@@ -92,9 +91,7 @@
           const asset = zip.file(expected) || Object.values(zip.files).find(entry => !entry.dir && entry.name.endsWith('/textures/' + kind + '/' + safeAssetName(element.id) + '.png'));
           if (asset) element.texture = 'data:image/png;base64,' + await asset.async('base64');
         }
-        for (const sound of (data.sounds || [])) {
-          if (sound.file && zip.file(sound.file)) sound.data = await zip.file(sound.file).async('base64');
-        }
+        for (const sound of (data.sounds || [])) if (sound.file && zip.file(sound.file)) sound.data = await zip.file(sound.file).async('base64');
         const loadedFiles = [];
         for (const path of (data.generatedFiles || [])) {
           const safePath = safeProjectPath(path), entry = safePath && zip.file(root + '/' + safePath);
@@ -126,23 +123,96 @@
     originalCreateProject();
     if ($('projectModal').classList.contains('hidden')) { modforgeModels.splice(0, modforgeModels.length); saveModels(); }
   };
-  generateJava = async function () {
-    const url = 'https://github.com/JomVlmrs1/ModForge-Studio/actions/workflows/build-mod.yml';
-    toast('Open GitHub Actions and run Generate and build Minecraft mod JAR. Enter your mod settings and idea there. Add OPENAI_API_KEY in repository Actions secrets first.');
-    window.open(url, '_blank', 'noopener');
-  };
-  window.modForgeRefreshBuildAvailability = function () {
-    const button = $('buildJarBtn');
-    if (!button) return;
-    const hasSource = Array.isArray(generatedFiles) && generatedFiles.length > 0;
-    button.disabled = false;
-    button.title = hasSource ? 'Compile and download the installable Minecraft Java mod JAR' : 'Available — generate Java source or load a saved source project before building';
-  };
-  async function buildModJar() {
-    const url = 'https://github.com/JomVlmrs1/ModForge-Studio/actions/workflows/build-mod.yml';
-    toast('Opening GitHub Actions. Run the Generate and build Minecraft mod JAR workflow; download the JAR from its Artifacts section when it succeeds.');
-    window.open(url, '_blank', 'noopener');
+
+  const OWNER = 'JomVlmrs1', REPO = 'ModForge-Studio', API = 'https://api.github.com';
+  const tokenKey = 'modforge_github_token';
+  const headers = token => ({'Accept':'application/vnd.github+json','Authorization':'Bearer '+token,'X-GitHub-Api-Version':'2022-11-28'});
+  const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+  async function githubFetch(url, token, options={}) {
+    const response = await fetch(url, {...options, headers:{...headers(token),...(options.headers||{})}});
+    if (!response.ok) {
+      let detail = ''; try { const body = await response.json(); detail = body.message || ''; } catch (_) {}
+      throw new Error('GitHub API ('+response.status+') '+(detail || response.statusText));
+    }
+    return response;
   }
+  async function getToken() {
+    let token = sessionStorage.getItem(tokenKey);
+    if (token) return token;
+    token = prompt('Connect GitHub to build your JAR automatically. Paste a fine-grained GitHub token for JomVlmrs1/ModForge-Studio. Required permissions: Contents Read and write; Actions Read-only. The token stays in this browser tab session.');
+    if (!token) throw new Error('GitHub connection cancelled.');
+    token = token.trim();
+    const check = await githubFetch(API+'/repos/'+OWNER+'/'+REPO, token);
+    const repoInfo = await check.json();
+    if (!repoInfo.permissions?.push) throw new Error('This GitHub token does not have write access to the repository.');
+    sessionStorage.setItem(tokenKey, token);
+    return token;
+  }
+  function buildRequest() {
+    const name = $('modName').value.trim(), modId = $('modId').value.trim().toLowerCase();
+    const idea = $('idea').value.trim();
+    if (!name || !/^[a-z0-9_]+$/.test(modId)) throw new Error('Enter a mod name and a valid lowercase mod ID.');
+    if (!idea) throw new Error('Describe your mod idea in Mod settings before building.');
+    const javaVersion = String($('javaVersion').value);
+    if (!['17','21','25'].includes(javaVersion)) throw new Error('Choose Java 17, 21 or 25.');
+    return {name,modId,loader:$('loader').value,minecraftVersion:$('mcVersion').value,packageName:$('packageName').value.trim()||'com.example.'+modId,idea,javaVersion,side:$('modSide').value,createdAt:new Date().toISOString()};
+  }
+  async function automaticBuild() {
+    const button = $('buildJarBtn'); button.disabled = true; button.textContent = 'Connecting…';
+    try {
+      const request = buildRequest();
+      const token = await getToken();
+      button.textContent = 'Submitting build…';
+      const fileName = 'request-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.json';
+      const path = 'mod-requests/'+fileName;
+      const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(request,null,2))));
+      const created = await githubFetch(API+'/repos/'+OWNER+'/'+REPO+'/contents/'+path, token, {
+        method:'PUT',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({message:'Start automatic ModForge JAR build',content:encoded,branch:'main'})
+      });
+      const commit = await created.json();
+      toast('Build request submitted. Waiting for GitHub Actions…');
+      button.textContent = 'Build queued…';
+      let run = null;
+      for (let i=0;i<90;i++) {
+        await delay(8000);
+        const response = await githubFetch(API+'/repos/'+OWNER+'/'+REPO+'/actions/runs?event=push&head_sha='+commit.commit.sha+'&per_page=10',token);
+        const data = await response.json();
+        run = (data.workflow_runs||[]).find(item => item.path === '.github/workflows/build-mod.yml') || (data.workflow_runs||[])[0];
+        if (run && run.status === 'completed') break;
+        button.textContent = run ? 'Building… '+(run.status||'queued') : 'Waiting for runner…';
+      }
+      if (!run) throw new Error('No workflow run was found yet. Check the GitHub Actions page for this commit.');
+      if (run.status !== 'completed') throw new Error('The build is still running. Open the workflow run to follow progress: '+run.html_url);
+      if (run.conclusion !== 'success') throw new Error('The automatic build failed. Open the run log to see the failed Gradle or generation step: '+run.html_url);
+      button.textContent = 'Preparing JAR…';
+      const artifactsResponse = await githubFetch(API+'/repos/'+OWNER+'/'+REPO+'/actions/runs/'+run.id+'/artifacts',token);
+      const artifacts = (await artifactsResponse.json()).artifacts || [];
+      const artifact = artifacts.find(a => a.name.endsWith('-jar') && !a.expired);
+      if (!artifact) throw new Error('Build succeeded but no JAR artifact was published. Open: '+run.html_url);
+      const zipResponse = await githubFetch(API+'/repos/'+OWNER+'/'+REPO+'/actions/artifacts/'+artifact.id+'/zip',token);
+      const zip = await zipResponse.blob();
+      if (!window.JSZip) { downloadBlob(zip,artifact.name+'.zip'); toast('Build succeeded. Downloaded the GitHub artifact ZIP.'); return; }
+      const archive = await JSZip.loadAsync(zip);
+      const jarEntry = Object.values(archive.files).find(entry => !entry.dir && entry.name.toLowerCase().endsWith('.jar'));
+      if (!jarEntry) throw new Error('The artifact did not contain a .jar file.');
+      const jar = await jarEntry.async('blob');
+      downloadBlob(jar,jarEntry.name.split('/').pop());
+      toast('Success! Your compiled Minecraft mod JAR is downloading.');
+      button.textContent = 'Build JAR again';
+    } catch (error) {
+      toast(error.message || 'Automatic build could not start.');
+      button.textContent = 'Retry JAR build';
+      console.error(error);
+    } finally { button.disabled = false; }
+  }
+  generateJava = automaticBuild;
+  window.modForgeRefreshBuildAvailability = function () {
+    const button = $('buildJarBtn'); if (!button) return;
+    button.disabled = false;
+    button.title = 'Automatically generate, compile and download your Minecraft Java mod JAR using GitHub Actions.';
+  };
+  async function buildModJar() { return automaticBuild(); }
   document.querySelectorAll('#loader option, #newLoader option').forEach(option => {
     if (!['Fabric', 'Forge', 'NeoForge', 'Quilt'].includes(option.value || option.textContent.trim())) {
       option.disabled = true;
@@ -150,6 +220,8 @@
     }
   });
   $('buildJarBtn').disabled = false;
-  $('buildJarBtn').onclick = buildModJar; $('generateProject').onclick = generateJava;
+  $('buildJarBtn').textContent = 'Build & download JAR';
+  $('buildJarBtn').onclick = buildModJar; $('generateProject').textContent = 'Generate & build JAR';
+  $('generateProject').onclick = generateJava;
   renderRecipes(); renderSounds(); renderModelList();
 })();
