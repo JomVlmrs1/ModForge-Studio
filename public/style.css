@@ -188,3 +188,31 @@ body{background:radial-gradient(900px 460px at 92% -8%,rgba(167,219,120,.14),tra
 
 @media(max-width:620px){#projectModal{place-items:start center;padding:10px}#projectModal .project-wizard{width:100%;max-height:calc(100dvh - 20px);padding:18px}#projectModal .wizard-grid{grid-template-columns:1fr;max-height:none;overflow:visible;padding:0}#projectModal .wizard-wide{grid-column:auto}#projectModal .wizard-grid label{margin-bottom:2px}#projectModal .wizard-grid input,#projectModal .wizard-grid select{font-size:16px;min-height:48px}#projectModal .modal-close{top:0}}
 
+
+/* Mobile header: dedicated identity row and horizontally scrollable actions */
+@media(max-width:900px){
+  .topbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 16px}
+  .topbar>.brand{flex:0 0 auto}
+  .topbar>.project-name{display:flex;flex:1 1 180px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .top-actions{flex:1 0 100%;width:100%;max-width:none;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:2px 0 4px}
+  .top-actions::-webkit-scrollbar{display:none}
+  .top-actions .top-btn{flex:0 0 auto;min-height:38px;white-space:nowrap}
+}
+@media(max-width:620px){
+  .topbar{position:sticky;top:0;z-index:30;min-height:0;padding:9px 10px 7px;gap:7px 10px}
+  .topbar>.brand{font-size:11px;gap:7px}
+  .topbar>.brand .brandmark{width:29px;height:29px;flex:0 0 29px}
+  .topbar>.brand small{font-size:7px}
+  .topbar>.project-name{font-size:10px;gap:5px;flex:1 1 110px;min-width:0}
+  .topbar>.project-name #projectTitle{overflow:hidden;text-overflow:ellipsis}
+  .topbar>.project-name .version-tag{font-size:7px;padding:3px 5px}
+  .top-actions{gap:6px;margin:0 -1px;max-width:none}
+  .top-actions .top-btn{font-size:10px;padding:8px 10px;border-radius:8px}
+  .top-actions #buildJarBtn{order:-1;font-weight:800;padding:9px 13px}
+  .sidebar{top:100px}
+}
+@media(max-width:360px){
+  .topbar>.brand{font-size:10px}
+  .topbar>.project-name{flex-basis:90px}
+  .top-actions .top-btn{font-size:9px;padding:8px}
+}
