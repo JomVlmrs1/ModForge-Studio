@@ -121,7 +121,6 @@ function cleanupJob(id) {
 }
 
 async function runBuildJob(job, body) {
-  activeBuilds++;
   job.status = 'running';
   job.updatedAt = new Date().toISOString();
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'modforge-build-'));
@@ -202,6 +201,7 @@ app.post('/build', authenticate, (req, res) => {
     jarPath: null
   };
   jobs.set(id, job);
+  activeBuilds++;
   res.status(202).json({ jobId: id, status: job.status });
   setImmediate(() => runBuildJob(job, { ...body, files, assets }));
 });
