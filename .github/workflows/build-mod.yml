@@ -73,6 +73,8 @@ jobs:
           java-version: ${{ inputs.java_version }}
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14'
       - name: Compile installable mod JAR
         working-directory: mod-project
         run: gradle build --no-daemon --stacktrace --max-workers=2
