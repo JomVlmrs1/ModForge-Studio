@@ -192,7 +192,7 @@
       if (!artifact) throw new Error('Build succeeded but no JAR artifact was published. Open: '+run.html_url);
       const zipResponse = await githubFetch(API+'/repos/'+OWNER+'/'+REPO+'/actions/artifacts/'+artifact.id+'/zip',token);
       const zip = await zipResponse.blob();
-      if (!window.JSZip) { downloadBlob(zip,artifact.name+'.zip'); toast('Build succeeded. Downloaded the GitHub artifact ZIP.'); return; }
+      if (!window.JSZip) throw new Error('The JAR archive reader did not load. Check your internet connection and retry; no ZIP will be downloaded as a substitute.');
       const archive = await JSZip.loadAsync(zip);
       const jarEntry = Object.values(archive.files).find(entry => !entry.dir && entry.name.toLowerCase().endsWith('.jar'));
       if (!jarEntry) throw new Error('The artifact did not contain a .jar file.');
