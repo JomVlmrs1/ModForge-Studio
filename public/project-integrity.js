@@ -141,8 +141,12 @@
         body: JSON.stringify({
           name, modId, packageName: $('packageName').value, version: $('mcVersion').value,
           loader: $('loader').value, side: $('modSide').value, javaVersion: $('javaVersion').value,
-          features: ['items','blocks','food','tools','armor','recipes','ores','mobs','biomes','commands','keybinds','gui'],
-          idea
+          features: ['items','blocks','food','tools','armor','recipes','ores','mobs','biomes','commands','keybinds','menus','inventories'],
+          idea,
+          elements: elements.map(element => ({ ...element, texture: !!element.texture })),
+          recipes,
+          sounds: sounds.map(sound => ({ name: sound.name, id: sound.id || sound.name })),
+          models: modforgeModels.map(model => ({ name: model.name, type: model.type, width: model.width, height: model.height, depth: model.depth, texture: model.texture || '' }))
         })
       });
       let data = {};
