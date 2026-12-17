@@ -1,0 +1,7 @@
+/* Project integrity feedback */
+.asset-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.asset-row span{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
+.asset-row button{flex:0 0 auto}
+.build-note{margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);color:var(--muted);font-size:12px;line-height:1.6}
+.build-note strong{display:block;color:var(--ink);margin-bottom:3px}
+@media(max-width:600px){.asset-row{align-items:flex-start}.asset-row button{padding:8px 10px}}
