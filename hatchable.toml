@@ -1,3 +1,8 @@
 [ai]
 required = true
 description = "AI-assisted Minecraft Java mod source generation. Configure a supported AI provider in Hatchable Setup."
+
+[[secret]]
+name = "MODFORGE_BUILD_TOKEN"
+required = true
+description = "Private token used by the server-side ModForge API to authenticate build jobs with Railway. Keep this value private."
