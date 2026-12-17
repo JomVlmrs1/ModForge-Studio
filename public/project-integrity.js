@@ -150,9 +150,10 @@
   }
   function buildRequest() {
     const name = $('modName').value.trim(), modId = $('modId').value.trim().toLowerCase();
-    const idea = $('idea').value.trim();
+    const ideaField = $('idea');
+    const enteredIdea = ideaField ? ideaField.value.trim() : '';
+    const idea = enteredIdea || ('Create a clean, minimal starter mod named ' + name + ' for Minecraft Java Edition. Set up the correct ' + $('loader').value + ' entrypoint, mod metadata, and a working installable JAR for Minecraft ' + $('mcVersion').value + '. The user has not specified custom gameplay features, so do not invent extra features; provide a valid starter mod structure and a clear README explaining how to extend it.');
     if (!name || !/^[a-z0-9_]+$/.test(modId)) throw new Error('Enter a mod name and a valid lowercase mod ID.');
-    if (!idea) throw new Error('Describe your mod idea in Mod settings before building.');
     const javaVersion = String($('javaVersion').value);
     if (!['17','21','25'].includes(javaVersion)) throw new Error('Choose Java 17, 21 or 25.');
     return {name,modId,loader:$('loader').value,minecraftVersion:$('mcVersion').value,packageName:$('packageName').value.trim()||'com.example.'+modId,idea,javaVersion,side:$('modSide').value,createdAt:new Date().toISOString()};
