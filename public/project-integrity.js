@@ -227,7 +227,7 @@
     const button = $('generateProject'), originalText = button.textContent;
     button.disabled = true; button.textContent = 'Generating source…';
     try {
-      const response = await fetch('/api/generate', {
+      const response = await fetch('https://modforge-studio-ss8e.hatchable.site/api/generate', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name, modId, packageName: $('packageName').value, version: $('mcVersion').value,
