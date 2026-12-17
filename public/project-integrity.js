@@ -181,95 +181,9 @@
     button.title = hasSource ? 'Compile and download the installable Minecraft Java mod JAR' : 'Available — generate Java source or load a saved source project before building';
   };
   async function buildModJar() {
-    if (!Array.isArray(generatedFiles) || !generatedFiles.length) {
-      toast('Generate Java source first, then build your mod JAR.'); return;
-    }
-    const buttons = [$('buildJarBtn')].filter(Boolean);
-    const previous = buttons.map(button => ({ button, text: button.textContent, disabled: button.disabled }));
-    buttons.forEach(button => { button.disabled = true; button.textContent = 'Building JAR…'; });
-    try {
-      const namespace = safeAssetName($('modId').value || 'my_mod').toLowerCase();
-      const fileMap = new Map();
-      for (const file of generatedFiles) {
-        const path = safeProjectPath(file.path);
-        if (!path || typeof file.content !== 'string') throw new Error('A generated source file has an invalid path or content.');
-        fileMap.set(path, file.content);
-      }
-      const assets = [];
-      for (const element of elements) {
-        const id = safeAssetName(element.id).toLowerCase();
-        const kind = element.type === 'block' ? 'block' : 'item';
-        if (element.texture && String(element.texture).startsWith('data:image/')) {
-          assets.push({ path: 'src/main/resources/assets/' + namespace + '/textures/' + kind + '/' + id + '.png', base64: String(element.texture).split(',').pop() });
-        }
-        if (kind === 'block') {
-          fileMap.set('src/main/resources/assets/' + namespace + '/models/block/' + id + '.json',
-            JSON.stringify({ parent: 'minecraft:block/cube_all', textures: { all: namespace + ':block/' + id } }, null, 2));
-          fileMap.set('src/main/resources/assets/' + namespace + '/blockstates/' + id + '.json',
-            JSON.stringify({ variants: { '': { model: namespace + ':block/' + id } } }, null, 2));
-        } else {
-          fileMap.set('src/main/resources/assets/' + namespace + '/models/item/' + id + '.json',
-            JSON.stringify({ parent: 'minecraft:item/generated', textures: { layer0: namespace + ':item/' + id } }, null, 2));
-        }
-      }
-      for (const model of modforgeModels) {
-        const type = model.type === 'block' ? 'block' : 'item';
-        fileMap.set('src/main/resources/assets/' + namespace + '/models/' + type + '/' + safeAssetName(model.name) + '.json',
-          JSON.stringify(model.source || modelJson(model), null, 2));
-      }
-      const soundEvents = {};
-      for (const [index, sound] of sounds.entries()) {
-        if (!sound.data) continue;
-        const filename = safeAssetName(sound.name || ('sound_' + index + '.ogg'));
-        const eventId = filename.replace(/\\.ogg$/i, '').toLowerCase();
-        const base64 = String(sound.data).includes(',') ? String(sound.data).split(',').pop() : String(sound.data);
-        assets.push({ path: 'src/main/resources/assets/' + namespace + '/sounds/' + filename, base64 });
-        soundEvents[eventId] = { sounds: [{ name: namespace + ':' + eventId }] };
-      }
-      if (Object.keys(soundEvents).length) {
-        fileMap.set('src/main/resources/assets/' + namespace + '/sounds.json', JSON.stringify(soundEvents, null, 2));
-      }
-      const files = Array.from(fileMap, ([path, content]) => ({ path, content }));
-      const response = await fetch(window.modForgeApiUrl('/api/build'), {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: $('modName').value, modId: namespace, loader: $('loader').value,
-          minecraftVersion: $('mcVersion').value, javaVersion: $('javaVersion')?.value || '21',
-          files, assets
-        })
-      });
-      const created = await response.json().catch(() => ({}));
-      if (!response.ok || !created.jobId) throw new Error(created.error || ('Build could not start (HTTP ' + response.status + ').'));
-      let result = null;
-      for (let attempt = 0; attempt < 130; attempt++) {
-        await new Promise(resolve => setTimeout(resolve, 2000));
-        const statusResponse = await fetch(window.modForgeApiUrl('/api/build?jobId=' + encodeURIComponent(created.jobId)), { cache: 'no-store' });
-        result = await statusResponse.json().catch(() => ({}));
-        if (!statusResponse.ok) throw new Error(result.error || 'Could not read the build status.');
-        if (result.status === 'succeeded') break;
-        if (result.status === 'failed') throw new Error(result.error || 'Gradle could not compile this mod project.');
-        buttons.forEach(button => { button.textContent = 'Compiling JAR… ' + Math.min(99, Math.round((attempt + 1) / 130 * 100)) + '%'; });
-      }
-      if (!result || result.status !== 'succeeded') throw new Error('The build is taking longer than expected. Your build job may still be running; try again shortly.');
-      const downloadResponse = await fetch(window.modForgeApiUrl('/api/build?jobId=' + encodeURIComponent(created.jobId) + '&download=1'), { cache: 'no-store' });
-      if (!downloadResponse.ok) {
-        const error = await downloadResponse.json().catch(() => ({}));
-        throw new Error(error.error || 'The compiled JAR could not be downloaded.');
-      }
-      const blob = await downloadResponse.blob();
-      if (blob.size < 4 || blob.type !== 'application/java-archive') {
-        throw new Error('The build service did not return a valid Java archive. No file was downloaded.');
-      }
-      const disposition = downloadResponse.headers.get('Content-Disposition') || '';
-      const match = disposition.match(/filename="([^"]+)"/i);
-      const filename = match ? match[1] : result.filename || namespace + '-' + $('mcVersion').value + '.jar';
-      downloadBlob(blob, filename);
-      toast('Gradle build succeeded. Install the downloaded JAR in your Minecraft mods folder.');
-    } catch (error) {
-      toast(error.message || 'The mod could not be built.');
-    } finally {
-      previous.forEach(item => { item.button.disabled = !(Array.isArray(generatedFiles) && generatedFiles.length); item.button.textContent = item.text; });
-    }
+    const url = 'https://github.com/JomVlmrs1/ModForge-Studio/actions/workflows/build-mod.yml';
+    toast('Opening GitHub Actions. Run the Generate and build Minecraft mod JAR workflow; download the JAR from its Artifacts section when it succeeds.');
+    window.open(url, '_blank', 'noopener');
   }
   document.querySelectorAll('#loader option, #newLoader option').forEach(option => {
     if (!['Fabric', 'Forge', 'NeoForge', 'Quilt'].includes(option.value || option.textContent.trim())) {
