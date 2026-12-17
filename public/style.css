@@ -89,6 +89,72 @@ button:disabled{opacity:.55;cursor:not-allowed}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
+/* ModForge Studio — polished workspace refresh */
+:root{--mf-ink:#202b20;--mf-leaf:#6f9e4e;--mf-leaf-bright:#a7db78;--mf-paper:#f4f7f1;--mf-line:#dfe7d9;--mf-card-shadow:0 12px 34px rgba(28,48,24,.07)}
+html{scroll-behavior:smooth}
+body{background:radial-gradient(900px 460px at 92% -8%,rgba(167,219,120,.14),transparent 65%),var(--bg)}
+.topbar{backdrop-filter:blur(14px);background:rgba(28,40,28,.96);border-bottom:1px solid #ffffff14}
+.brandmark{box-shadow:0 0 0 4px #a7db781c,0 5px 14px #0002}
+.top-actions .top-btn{border-radius:9px;transition:transform .18s ease,background .18s ease,border-color .18s ease,box-shadow .18s ease}
+.top-actions .top-btn:hover{transform:translateY(-1px);border-color:#91b77b;box-shadow:0 5px 16px #0002}
+.top-actions #buildJarBtn:not(:disabled){background:linear-gradient(135deg,#b8eb8c,#8ecb61);border-color:#b8eb8c;box-shadow:0 4px 14px #a7db7830}
+.sidebar{background:linear-gradient(180deg,#fff,#fbfdf9);border-right-color:#e5ebe0}
+.nav-item{transition:background .16s ease,color .16s ease,transform .16s ease}
+.nav-item:hover{transform:translateX(2px)}
+.nav-item.active{background:linear-gradient(90deg,#eaf4e3,#f5f9f1);box-shadow:inset 3px 0 #6f9e4e}
+.main-area{padding-top:30px}
+.toolbar{margin-bottom:24px}
+.toolbar h1{letter-spacing:-.9px}
+.workspace-intro{position:relative;overflow:hidden;background:linear-gradient(115deg,#fff 0%,#f5f9f1 72%,#edf5e7 100%);border:1px solid #dfe8d8;border-radius:14px;box-shadow:var(--mf-card-shadow)}
+.workspace-intro:after{content:"";position:absolute;width:180px;height:180px;right:-48px;top:-85px;border-radius:50%;background:radial-gradient(circle,#a7db7830,transparent 68%);pointer-events:none}
+.workspace-intro h2{letter-spacing:-.5px}
+.category-row{gap:8px}
+.filter-chip{border-radius:999px;background:#fff;transition:all .16s ease}
+.filter-chip:hover{border-color:#a8c794;color:#416e31;transform:translateY(-1px)}
+.filter-chip.selected{background:#e8f3e1;border-color:#b4d19f;box-shadow:inset 0 0 0 1px #d6e8ca}
+.element-grid{gap:14px}
+.element-card,.add-card{border-radius:13px;box-shadow:0 5px 18px rgba(32,52,26,.045);transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+.element-card:hover,.add-card:hover{transform:translateY(-4px);border-color:#a9c995;box-shadow:0 14px 28px rgba(32,52,26,.10)}
+.element-thumb{border:1px solid #edf1e9;border-radius:9px;background-color:#f8faf6}
+.add-card{border:1px dashed #b9cbaa;background:linear-gradient(145deg,#fbfdf9,#f3f8ef)}
+.editor-layout,.empty-panel,.settings-card,.detail-preview,.detail-form{border:1px solid #e1e9dc;box-shadow:var(--mf-card-shadow)}
+.settings-card{border-radius:14px}
+.settings-grid input,.settings-grid select,.settings-wide textarea,.prop-label input,.prop-label select,.search{border-radius:8px;transition:border-color .16s ease,box-shadow .16s ease}
+.settings-grid input:focus,.settings-grid select:focus,.settings-wide textarea:focus,.prop-label input:focus,.prop-label select:focus,.search:focus{border-color:#8fb875;box-shadow:0 0 0 3px #8fb87524;outline:0}
+.accent-btn{background:linear-gradient(135deg,#659d45,#4c8434);border-radius:9px;box-shadow:0 4px 12px #3763271c;transition:transform .16s ease,box-shadow .16s ease,filter .16s ease}
+.accent-btn:hover{transform:translateY(-1px);filter:brightness(1.04);box-shadow:0 7px 16px #37632728}
+.outline-btn,.danger-btn{border-radius:9px}
+.build-note{border-radius:11px;background:linear-gradient(110deg,#f4f8ef,#fbfdf9);border-color:#dce8d4}
+.toast{border-radius:10px;box-shadow:0 12px 35px #14210f25}
+.modal-card,.project-wizard{border-radius:16px;box-shadow:0 24px 80px #0b160b35}
+.project-home{background:radial-gradient(ellipse at 78% 20%,#3b5835 0,transparent 42%),radial-gradient(ellipse at 12% 90%,#30472c 0,transparent 38%),linear-gradient(135deg,#142017,#263b27 65%,#17251a)}
+.project-home:after{content:"";position:absolute;inset:-30%;pointer-events:none;opacity:.22;background:radial-gradient(circle at 35% 42%,#a7db78 0 1px,transparent 2px);background-size:34px 34px;mask-image:linear-gradient(110deg,transparent,#000 45%,transparent 85%);animation:mf-drift 32s linear infinite}
+.home-content h1{line-height:.98;text-wrap:balance}
+.home-create,.home-open{border-radius:13px;box-shadow:0 12px 26px #0002}
+.home-create:hover,.home-open:hover{box-shadow:0 17px 34px #0003}
+.home-features{row-gap:12px}
+@keyframes mf-drift{from{transform:translate3d(-1.5%,0,0)}to{transform:translate3d(1.5%,1%,0)}}
+@media(min-width:1200px){.app-shell{grid-template-columns:232px minmax(0,1fr)}.main-area{padding-left:clamp(28px,3vw,54px);padding-right:clamp(28px,3vw,54px)}.element-grid{grid-template-columns:repeat(auto-fill,minmax(178px,1fr))}}
+@media(max-width:900px){.topbar{padding:0 16px}.top-actions{max-width:58%;gap:6px}.top-btn{font-size:10px}.main-area{padding:20px 16px 38px}}
+@media(max-width:620px){
+ .topbar{height:auto;min-height:58px;padding:8px 10px;align-items:center}.top-actions{max-width:72%;display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.top-actions::-webkit-scrollbar{display:none}.top-btn{flex:0 0 auto;min-height:35px;padding:7px 9px}
+ .sidebar{top:58px;background:rgba(255,255,255,.97);backdrop-filter:blur(12px)}
+ .nav-item{flex:0 0 auto}
+ .main-area{padding:16px 12px 34px}
+ .toolbar h1{font-size:21px}
+ .workspace-intro{padding:16px;border-radius:12px}
+ .category-row{flex-wrap:nowrap;overflow-x:auto;padding:2px 1px 8px;scrollbar-width:thin}
+ .filter-chip,.filter-add{flex:0 0 auto}
+ .element-grid{gap:9px}
+ .element-card,.add-card{border-radius:11px;padding:9px;min-height:150px}
+ .element-thumb{height:84px}
+ .settings-card,.empty-panel{border-radius:12px}
+ .home-content{padding:44px 0}
+ .home-content h1{font-size:clamp(44px,13vw,66px)}
+ .home-footer{font-size:8px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.project-home:after{animation:none}button,.element-card,.add-card{transition:none!important}}
+
 /* New mod wizard: comfortable scrolling and touch-friendly editing. */
 #projectModal{place-items:center;overflow-y:auto;overscroll-behavior:contain;padding:14px}
 #projectModal .project-wizard{max-height:calc(100dvh - 28px);overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:clamp(18px,3vw,28px);}
