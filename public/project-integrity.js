@@ -177,8 +177,8 @@
     const button = $('buildJarBtn');
     if (!button) return;
     const hasSource = Array.isArray(generatedFiles) && generatedFiles.length > 0;
-    button.disabled = !hasSource;
-    button.title = hasSource ? 'Compile and download the installable Minecraft Java mod JAR' : 'Generate Java source first to build the installable JAR';
+    button.disabled = false;
+    button.title = hasSource ? 'Compile and download the installable Minecraft Java mod JAR' : 'Available — generate Java source or load a saved source project before building';
   };
   async function buildModJar() {
     if (!Array.isArray(generatedFiles) || !generatedFiles.length) {
@@ -230,7 +230,7 @@
         fileMap.set('src/main/resources/assets/' + namespace + '/sounds.json', JSON.stringify(soundEvents, null, 2));
       }
       const files = Array.from(fileMap, ([path, content]) => ({ path, content }));
-      const response = await fetch('/api/build', {
+      const response = await fetch(window.modForgeApiUrl('/api/build'), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: $('modName').value, modId: namespace, loader: $('loader').value,
@@ -243,7 +243,7 @@
       let result = null;
       for (let attempt = 0; attempt < 130; attempt++) {
         await new Promise(resolve => setTimeout(resolve, 2000));
-        const statusResponse = await fetch('/api/build?jobId=' + encodeURIComponent(created.jobId), { cache: 'no-store' });
+        const statusResponse = await fetch(window.modForgeApiUrl('/api/build?jobId=' + encodeURIComponent(created.jobId)), { cache: 'no-store' });
         result = await statusResponse.json().catch(() => ({}));
         if (!statusResponse.ok) throw new Error(result.error || 'Could not read the build status.');
         if (result.status === 'succeeded') break;
@@ -251,7 +251,7 @@
         buttons.forEach(button => { button.textContent = 'Compiling JAR… ' + Math.min(99, Math.round((attempt + 1) / 130 * 100)) + '%'; });
       }
       if (!result || result.status !== 'succeeded') throw new Error('The build is taking longer than expected. Your build job may still be running; try again shortly.');
-      const downloadResponse = await fetch('/api/build?jobId=' + encodeURIComponent(created.jobId) + '&download=1', { cache: 'no-store' });
+      const downloadResponse = await fetch(window.modForgeApiUrl('/api/build?jobId=' + encodeURIComponent(created.jobId) + '&download=1'), { cache: 'no-store' });
       if (!downloadResponse.ok) {
         const error = await downloadResponse.json().catch(() => ({}));
         throw new Error(error.error || 'The compiled JAR could not be downloaded.');
@@ -277,6 +277,7 @@
       if (!option.textContent.includes('not supported yet')) option.textContent += ' — not supported yet';
     }
   });
+  $('buildJarBtn').disabled = false;
   $('buildJarBtn').onclick = buildModJar; $('generateProject').onclick = generateJava;
   renderRecipes(); renderSounds(); renderModelList();
 })();
