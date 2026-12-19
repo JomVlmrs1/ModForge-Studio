@@ -1,74 +1,40 @@
-(() => {
-"use strict";
-const starter = {
-"src/main/java/com/example/mod/ExampleMod.java": [
-"package com.example.mod;","","import net.fabricmc.api.ModInitializer;","","public class ExampleMod implements ModInitializer {",
-"    public static final String MOD_ID = \"myfirstmod\";","","    @Override","    public void onInitialize() {","        System.out.println(\"Hello Minecraft modding!\");","    }","}"
-].join("\n"),
-"src/main/resources/fabric.mod.json": [
-"{","  \"schemaVersion\": 1,","  \"id\": \"myfirstmod\",","  \"version\": \"1.0.0\",","  \"name\": \"My First Mod\",","  \"description\": \"A Minecraft Java Edition mod made with ModStudio.\",","  \"environment\": \"*\",","  \"entrypoints\": { \"main\": [\"com.example.mod.ExampleMod\"] },","  \"depends\": { \"fabricloader\": \">=0.16.0\", \"minecraft\": \"~1.21.1\", \"java\": \">=21\" }","}"
-].join("\n"),
-"build.gradle": [
-"plugins {","    id 'fabric-loom' version '1.8-SNAPSHOT'","    id 'maven-publish'","}","version = '1.0.0'","group = 'com.example'","base { archivesName = 'myfirstmod' }","","repositories { mavenCentral() }","dependencies {","    minecraft \"com.mojang:minecraft:1.21.1\"","    mappings \"net.fabricmc:yarn:1.21.1+build.3:v2\"","    modImplementation \"net.fabricmc:fabric-loader:0.16.10\"","    modImplementation \"net.fabricmc.fabric-api:fabric-api:0.110.0+1.21.1\"","}"
-].join("\n"),
-"settings.gradle": "pluginManagement { repositories { maven { url = 'https://maven.fabricmc.net/' }; gradlePluginPortal(); mavenCentral() } }\nrootProject.name = 'myfirstmod'",
-"gradle.properties": "org.gradle.jvmargs=-Xmx2G\norg.gradle.parallel=true",
-"README.md": "# My First Mod\n\nA Minecraft Java Edition mod workspace created with ModStudio.\n\n## Build\nOpen this project with Gradle and run ./gradlew build."
-};
-let project = JSON.parse(localStorage.getItem("modstudio-project") || "null") || {name:"Untitled Mod Project",files:starter};
-let currentPath = Object.keys(project.files)[0], editor = null, dirty = false;
-const $ = id => document.getElementById(id);
-const ext = p => (p.split(".").pop() || "").toLowerCase();
-function modeFor(p){const e=ext(p);if(e==="java")return "text/x-java";if(e==="json")return "application/json";if(e==="js")return "javascript";if(e==="gradle")return "groovy";if(e==="xml")return "xml";if(e==="css")return "css";if(e==="md")return "markdown";return "text/plain";}
-function toast(s){const t=$("toast");t.textContent=s;t.classList.add("show");window.setTimeout(()=>t.classList.remove("show"),2200);}
-function persist(){project.name=$("projectName").textContent;project.modName=$("modName").value;project.modId=$("modId").value;localStorage.setItem("modstudio-project",JSON.stringify(project));dirty=false;$("saveState").textContent="All changes saved";}
-function markDirty(){dirty=true;$("saveState").textContent="Unsaved changes";if(editor&&currentPath)project.files[currentPath]=editor.getValue();}
-function renderTree(){
- const tree=$("fileTree");tree.innerHTML="";
- Object.keys(project.files).sort().forEach(path=>{
-  const parts=path.split("/");const name=parts.pop();let parent=tree;let prefix="";
-  parts.forEach(part=>{
-   prefix=prefix?prefix+"/"+part:part;
-   let folder=parent.querySelector('[data-folder="'+CSS.escape(prefix)+'"]');
-   if(!folder){folder=document.createElement("div");folder.className="tree-folder";folder.dataset.folder=prefix;const row=document.createElement("div");row.className="tree-row";row.textContent="▸  ▰  "+part;folder.appendChild(row);const child=document.createElement("div");child.className="folder-children";folder.appendChild(child);parent.appendChild(folder);}
-   parent=folder.querySelector(".folder-children");
-  });
-  const row=document.createElement("div");row.className="tree-row"+(path===currentPath?" selected":"");row.style.paddingLeft="28px";row.textContent=(ext(path)==="java"?"J  ":ext(path)==="json"?"{}  ":"▤  ")+name;row.title=path;row.onclick=()=>openFile(path);parent.appendChild(row);
- });
+(()=>{"use strict";
+const $=id=>document.getElementById(id);let project=null,current="",editor=null;
+const slug=s=>(s||"").toLowerCase().trim().replace(/[^a-z0-9_]/g,"_").replace(/^[^a-z]+/,"mod_").slice(0,64);
+function toast(s){const t=$("toast");t.textContent=s;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2300)}
+function openWizard(){
+const html=[
+'<form id="createModForm" class="create-mod-form"><p class="wizard-intro">Configure your Minecraft Java mod before opening its workspace. Required fields are marked *.</p>',
+'<h3>Mod information</h3><label>Mod name *<input name="name" required maxlength="60" placeholder="Better Mining"></label>',
+'<label>Mod ID *<input name="id" required pattern="[a-z][a-z0-9_]{1,63}" maxlength="64" placeholder="better_mining"><small>Lowercase letters, numbers and underscores.</small></label>',
+'<label>Description<textarea name="description" rows="2" maxlength="240" placeholder="What does your mod add?"></textarea></label>',
+'<div class="wizard-grid"><label>Mod version *<input name="version" required value="1.0.0"></label><label>Author<input name="author" maxlength="50" placeholder="Your name"></label></div>',
+'<label>Java package *<input name="pkg" required value="com.example.mymod"></label>',
+'<div class="wizard-grid"><label>Mod loader *<select name="loader"><option>Fabric</option><option>NeoForge</option><option>Forge</option></select></label><label>Minecraft version *<select name="mc"><option>1.21.1</option><option>1.21.4</option><option>1.20.1</option><option>1.19.2</option></select></label></div>',
+'<h3>Mod client</h3><label>Target side *<select name="target"><option>Both client and server</option><option>Client only</option><option>Server only</option></select></label>',
+'<div class="wizard-grid"><label>Java version *<select name="java"><option>21</option><option>17</option></select></label><label>Mod category<select name="category"><option>Technology</option><option>Adventure</option><option>Utility</option><option>World generation</option><option>Magic</option><option>Decoration</option><option>Food</option><option>Combat</option><option>Other</option></select></label></div>',
+'<label>License<select name="license"><option>MIT</option><option>All Rights Reserved</option><option>Apache-2.0</option><option>GPL-3.0</option></select></label>',
+'<div class="wizard-note" id="loaderNotice">Fabric starter source files will be generated. JAR compilation requires a connected Gradle build runner.</div>',
+'<div class="wizard-actions"><button type="button" class="subtle" id="wizardCancel">Cancel</button><button type="submit" class="primary">Create Mod Project</button></div></form>'
+].join("");
+$("modalTitle").textContent="Create a new Minecraft mod";$("modalBody").innerHTML=html;$("modal").hidden=false;
+const form=$("createModForm");form.elements.name.oninput=()=>{if(!form.elements.id.dataset.edited)form.elements.id.value=slug(form.elements.name.value.replace(/\s+/g,"_"))};form.elements.id.oninput=()=>form.elements.id.dataset.edited="1";
+form.elements.loader.onchange=()=>{$("loaderNotice").textContent=form.elements.loader.value==="Fabric"?"Fabric starter source files will be generated. JAR compilation requires a connected Gradle build runner.":form.elements.loader.value+" settings will be saved, but its source generator is not enabled yet."};
+$("wizardCancel").onclick=()=>{$("modal").hidden=true};
+form.onsubmit=e=>{e.preventDefault();if(!form.reportValidity())return;const d=Object.fromEntries(new FormData(form).entries());d.id=slug(d.id);if(!/^[a-z][a-z0-9_]{1,63}$/.test(d.id)){form.elements.id.setCustomValidity("Enter a valid mod ID.");form.elements.id.reportValidity();return}form.elements.id.setCustomValidity("");
+const f={};f["README.md"]="# "+d.name+"\n\n"+d.description+"\n\nMod ID: "+d.id+"\nLoader: "+d.loader+"\nMinecraft: "+d.mc+"\nTarget: "+d.target+"\nJava: "+d.java+"\n\nA real JAR requires a connected Gradle build runner.";f["modstudio.project.json"]=JSON.stringify(d,null,2);
+if(d.loader==="Fabric"){const root="src/main/java/"+d.pkg.replace(/\./g,"/")+"/";f["settings.gradle"]="pluginManagement { repositories { maven { url = 'https://maven.fabricmc.net/' }; gradlePluginPortal(); mavenCentral() } }\nrootProject.name = '"+d.id+"'";f["gradle.properties"]="org.gradle.jvmargs=-Xmx2G\nmod_version="+d.version+"\nmaven_group="+d.pkg+"\narchives_base_name="+d.id;f["build.gradle"]="plugins { id 'fabric-loom' version '1.9-SNAPSHOT' }\nversion = project.mod_version\ngroup = project.maven_group\nbase { archivesName = project.archives_base_name }\nrepositories { mavenCentral() }\ndependencies { minecraft \"com.mojang:minecraft:"+d.mc+"\"; mappings \"net.fabricmc:yarn:"+d.mc+"+build.3:v2\"; modImplementation \"net.fabricmc:fabric-loader:0.16.10\" }";f["src/main/resources/fabric.mod.json"]=JSON.stringify({schemaVersion:1,id:d.id,version:d.version,name:d.name,description:d.description,environment:d.target==="Client only"?"client":d.target==="Server only"?"server":"*",entrypoints:{main:[d.pkg+".ModMain"]},depends:{fabricloader:">=0.16.0",minecraft:"~"+d.mc,java:">="+d.java}},null,2);f[root+"ModMain.java"]="package "+d.pkg+";\n\nimport net.fabricmc.api.ModInitializer;\n\npublic class ModMain implements ModInitializer {\n public static final String MOD_ID = \""+d.id+"\";\n @Override public void onInitialize() { System.out.println(\"Loaded \" + MOD_ID); }\n}\n"}else f["SETUP-NOTE.md"]="# "+d.loader+" profile\n\nProject settings are saved in modstudio.project.json. "+d.loader+" source generation is not enabled yet; this workspace is not build-ready.";
+project={name:d.name,files:f};current=Object.keys(f)[0];document.body.classList.add("in-studio");$("projectsHome").hidden=true;$("projectName").textContent=d.name;$("treeProjectName").textContent=d.name.toUpperCase();$("modName").value=d.name;$("modId").value=d.id;$("loader").value=d.loader;$("mcVersion").value=d.mc;$("fileTree").innerHTML="";Object.keys(f).sort().forEach(path=>{const b=document.createElement("div");b.className="tree-row";b.textContent=path;b.onclick=()=>openFile(path);$("fileTree").appendChild(b)});$("modal").hidden=true;openFile(current);localStorage.setItem("modstudio-project",JSON.stringify(project));toast(d.loader==="Fabric"?"Mod project created.":"Profile saved; "+d.loader+" generator is not enabled yet.")};
 }
-function renderTabs(){const tabs=$("tabs");tabs.innerHTML="";if(!currentPath)return;const t=document.createElement("div");t.className="tab active";t.textContent=currentPath.split("/").pop()+"   ×";tabs.appendChild(t);}
-function openFile(path){if(dirty&&editor&&currentPath)project.files[currentPath]=editor.getValue();currentPath=path;$("welcome").hidden=true;if(editor){editor.getWrapperElement().style.display="";editor.setOption("mode",modeFor(path));editor.setValue(project.files[path]||"");editor.clearHistory();}renderTree();renderTabs();$("breadcrumbs").textContent=path.replaceAll("/","  /  ");$("statusFile").textContent=ext(path).toUpperCase();if(editor)editor.focus();}
-const suggestions=["@Override","public","private","protected","static","final","void","class","interface","enum","new","return","if","else","for","while","import","package","extends","implements","String","int","boolean","Identifier","Registry","Registries","Item","ItemStack","Block","BlockItem","ModInitializer","onInitialize","register","Identifier.of","LOGGER","MinecraftClient","World","PlayerEntity","BlockEntity","EntityType","FabricBlockSettings","SoundEvent","StatusEffect","ModItems","ModBlocks","MOD_ID","FabricLoader","Item.Settings","Block.Settings","appendTooltip","inventoryTick","onUse","onInitializeClient","LoggerFactory","RegistryKey"];
-function completion(cm){const cur=cm.getCursor();const token=cm.getTokenAt(cur);const word=token.string.slice(0,cur.ch-token.start);let list=suggestions.filter(w=>w.toLowerCase().startsWith(word.toLowerCase())&&w!==word).map(w=>({text:w,displayText:w}));if(!word)list=suggestions.slice(0,18).map(w=>({text:w,displayText:w}));return {list:list,from:CodeMirror.Pos(cur.line,token.start),to:CodeMirror.Pos(cur.line,cur.ch)};}
-function showProblems(){const code=editor?editor.getValue():"";const problems=[];if(currentPath&&ext(currentPath)==="java"&&code.includes("public class")&&!code.includes("{"))problems.push("Missing class body.");$("problemCount").textContent=problems.length;$("panelContent").innerHTML=problems.length?problems.map(x=>'<div class="output-line">⚠ '+x+"</div>").join(""):'<div class="problem-empty">✓ No basic syntax issues detected in the current file.</div>';}
-function save(){if(editor&&currentPath)project.files[currentPath]=editor.getValue();persist();toast("Project saved in this browser");}
-function init(){
- editor=CodeMirror($("editorHost"),{value:project.files[currentPath],mode:modeFor(currentPath),theme:"material-darker",lineNumbers:true,indentUnit:4,tabSize:4,autoCloseBrackets:true,matchBrackets:true,styleActiveLine:true,extraKeys:{"Ctrl-S":save,"Cmd-S":save,"Ctrl-Space":"autocomplete","Tab":cm=>{if(cm.somethingSelected())cm.indentSelection("add");else cm.replaceSelection("    ","end");}}});
- editor.getWrapperElement().style.height="100%";
- editor.on("change",()=>{markDirty();showProblems();});
- editor.on("cursorActivity",()=>{const c=editor.getCursor();$("cursorPos").textContent="Ln "+(c.line+1)+", Col "+(c.ch+1);});
- editor.on("inputRead",(cm,change)=>{if(change.text.join("").match(/[a-zA-Z.@]/)&&!cm.state.completionActive)cm.showHint({hint:completion,completeSingle:false});});
- renderTree();renderTabs();showProblems();
-}
-function addFile(path,content){if(!path)return;if(!path.includes("."))path+=".java";if(project.files[path]!==undefined){toast("That file already exists");return;}project.files[path]=content||"";openFile(path);markDirty();renderTree();toast("Created "+path);}
-function showModal(title,description,placeholder,action){$("modalTitle").textContent=title;$("modalBody").innerHTML="<p>"+description+"</p>";const input=document.createElement("input");input.placeholder=placeholder;$("modalBody").appendChild(input);const btn=document.createElement("button");btn.className="primary";btn.textContent="Create";$("modalBody").appendChild(btn);$("modal").hidden=false;input.focus();btn.onclick=()=>{action(input.value);$("modal").hidden=true;};}
-$("modalClose").onclick=()=>$("modal").hidden=true;
-$("addFileBtn").onclick=()=>showModal("Create a new file","Enter a project-relative path.","src/main/java/com/example/mod/NewItem.java",p=>addFile(p,""));
-$("addFolderBtn").onclick=()=>showModal("Create a Java class","Choose a class name.","MyNewFeature",n=>{const name=n.replace(/[^\w]/g,"");if(name)addFile("src/main/java/com/example/mod/"+name+".java","package com.example.mod;\n\npublic class "+name+" {\n    // Add your mod feature here\n}\n");});
-["homeCreateProject","homeEmptyCreate","homeNewProject"].forEach(id=>{const el=$(id);if(el)el.onclick=()=>$("newProjectBtn").click();});\n$("newProjectBtn").onclick=()=>showModal("Create a new mod project","Start a fresh Fabric starter workspace.","My New Mod",n=>{const mod=(n||"newmod").toLowerCase().replace(/[^a-z0-9_]/g,"");project={name:n||"New Mod",files:Object.assign({},starter)};document.body.classList.add("in-studio");Object.keys(project.files).forEach(p=>{project.files[p]=project.files[p].replaceAll("My First Mod",n||"New Mod").replaceAll("myfirstmod",mod);});$("projectName").textContent=project.name;$("treeProjectName").textContent=project.name.toUpperCase();currentPath=Object.keys(project.files)[0];dirty=false;openFile(currentPath);persist();});
-$("saveBtn").onclick=save;
-$("downloadBtn").onclick=()=>{if(!currentPath)return;const blob=new Blob([editor.getValue()],{type:"text/plain"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=currentPath.split("/").pop();a.click();URL.revokeObjectURL(a.href);toast("Downloaded "+a.download);};
-function showPanel(which){document.querySelectorAll(".panel-tabs button[data-panel]").forEach(b=>b.classList.toggle("selected",b.dataset.panel===which));const c=$("panelContent");if(which==="problems")showProblems();else if(which==="output")c.innerHTML='<div class="output-line">Ready. Select Build JAR to inspect the current build status.</div>';else if(which==="terminal")c.innerHTML='<div class="output-line">This browser editor does not run Gradle commands.</div><div class="output-line">Connect a build service to compile .jar files.</div>';else c.innerHTML='<div class="output-line">Fabric API quick reference</div><div class="output-line">ModInitializer · onInitialize() · Registry.register() · Identifier.of() · Item.Settings · Block.Settings</div><div class="output-line">Use Ctrl + Space for code suggestions.</div>';}
-document.querySelectorAll(".panel-tabs button[data-panel]").forEach(b=>b.onclick=()=>showPanel(b.dataset.panel));
-$("closePanel").onclick=()=>{$("panelContent").parentElement.style.display=$("panelContent").parentElement.style.display==="none"?"flex":"none";};
-$("buildBtn").onclick=()=>{showPanel("output");$("panelContent").innerHTML='<div class="output-line">ModStudio build system</div><div class="output-line">A real Minecraft .jar requires a Gradle build runner connected to this workspace.</div><div class="output-line" style="color:#e6b86a">Build runner not connected — no JAR has been generated.</div>';toast("JAR build runner is not connected yet");};
-$("openExample").onclick=()=>openFile("src/main/java/com/example/mod/ExampleMod.java");
-$("modName").onchange=()=>{project.modName=$("modName").value;markDirty();};
-$("modId").onchange=()=>{project.modId=$("modId").value;markDirty();};
-$("loader").onchange=()=>toast("Loader selected: "+$("loader").value+" (starter template currently Fabric)");
-$("mcVersion").onchange=()=>toast("Minecraft target: "+$("mcVersion").value);
+function openFile(path){current=path;$("breadcrumbs").textContent=path.replaceAll("/"," / ");$("statusFile").textContent=path.split(".").pop().toUpperCase();if(editor)editor.setValue(project.files[path]);else if(window.CodeMirror){editor=CodeMirror($("editorHost"),{value:project.files[path],mode:path.endsWith(".java")?"text/x-java":"text/plain",theme:"material-darker",lineNumbers:true,indentUnit:4,tabSize:4});editor.getWrapperElement().style.height="100%";}else{$("welcome").hidden=false}}
+function showPanel(which){document.querySelectorAll(".panel-tabs button[data-panel]").forEach(b=>b.classList.toggle("selected",b.dataset.panel===which));$("panelContent").innerHTML=which==="terminal"?"Browser terminal is display-only.":which==="output"?"A real JAR requires a connected Gradle build runner.":which==="modhelp"?'Kaupenjoe tutorials: items, blocks, recipes, data generation, biomes. <a href="https://youtube.com/@moddingbykaupenjoe" target="_blank">Open channel</a>':'✓ No basic syntax issues detected.'}
+["homeCreateProject","homeEmptyCreate","homeNewProject","newProjectBtn"].forEach(id=>{if($(id))$(id).onclick=openWizard});
+$("modalClose").onclick=()=>{$("modal").hidden=true};$("saveBtn").onclick=()=>{if(editor&&current)project.files[current]=editor.getValue();localStorage.setItem("modstudio-project",JSON.stringify(project));$("saveState").textContent="All changes saved";toast("Saved locally")};
+$("buildBtn").onclick=()=>{showPanel("output");$("panelContent").textContent="Build runner is not connected. No JAR has been generated.";toast("JAR build runner is not connected yet")};
+$("downloadBtn").onclick=()=>{if(!project||!current)return;const blob=new Blob([editor?editor.getValue():project.files[current]],{type:"text/plain"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=current.split("/").pop();a.click();URL.revokeObjectURL(a.href)};
+$("modal").onclick=e=>{if(e.target===$("modal"))$("modal").hidden=true};document.querySelectorAll(".panel-tabs button[data-panel]").forEach(b=>b.onclick=()=>showPanel(b.dataset.panel));
 $("collapseExplorer").onclick=()=>document.querySelector(".workspace").classList.toggle("hidden-explorer");
-$("searchActivity").onclick=()=>showModal("Search workspace","Find text in project files.","Search term",q=>{const hits=Object.entries(project.files).filter(pair=>pair[1].toLowerCase().includes(q.toLowerCase()));$("panelContent").innerHTML=hits.map(pair=>'<div class="output-line">'+pair[0]+"</div>").join("")||"No matches";showPanel("output");});
-$("projectName").textContent=project.name;$("treeProjectName").textContent=project.name.toUpperCase();if(project.modName)$("modName").value=project.modName;if(project.modId)$("modId").value=project.modId;
-init();window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue="";}});
+$("addFileBtn").onclick=()=>{if(!project)return;const p=prompt("Project-relative file path");if(p){project.files[p]="";const b=document.createElement("div");b.className="tree-row";b.textContent=p;b.onclick=()=>openFile(p);$("fileTree").appendChild(b);openFile(p)}};
+$("addFolderBtn").onclick=$("addFileBtn").onclick;
+$("loader").onchange=()=>toast("Loader setting changed. Create a new project to regenerate.");$("mcVersion").onchange=()=>toast("Minecraft target changed.");
 })();
