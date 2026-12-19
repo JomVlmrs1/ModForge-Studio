@@ -4,6 +4,13 @@ export const access = 'public';
 export const methods = ['POST', 'OPTIONS'];
 
 export default async function (req, res) {
+  const origin = req.headers.origin || '';
+  const allowed = new Set(['https://jomvlmrs1.github.io', 'https://modstudio-for.hatchable.site']);
+  if (origin && !allowed.has(origin)) return res.status(403).json({ error: 'Origin is not allowed.' });
+  if (origin) { res.setHeader('Access-Control-Allow-Origin', origin); res.setHeader('Vary', 'Origin'); }
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  if (req.method === 'OPTIONS') return res.status(204).send('');
   const body = req.body || {};
   const name = String(body.name || '').trim().slice(0, 80);
   const modId = String(body.modId || '').trim().toLowerCase();
