@@ -8,7 +8,7 @@
    return p;
  };
  let activePath='', dirty=false, query='';
- function files(){return Array.isArray(window.generatedFiles)?window.generatedFiles:[]}
+ function files(){return Array.isArray(generatedFiles)?generatedFiles:[]}
  function saveAll(){try{localStorage.setItem('modforge_generated_files',JSON.stringify(files()));if(typeof window.persist==='function')window.persist();}catch(e){toast('Could not save source files. Export or copy your changes.');}}
  function ensureNav(){
    const side=document.querySelector('.sidebar'); if(!side||$('sourceNav'))return;
