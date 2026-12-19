@@ -1,7 +1,7 @@
 import { ai } from 'hatchable';
 
 export const access = 'public';
-export const methods = ['POST'];
+export const methods = ['POST', 'OPTIONS'];
 
 export default async function (req, res) {
   const body = req.body || {};
