@@ -102,3 +102,58 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
  .home-footer{padding-top:8px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+/* Definitive phone dashboard layout: horizontal workspace bar, full-width content */
+@media (max-width: 760px) {
+  html, body { width:100%; min-width:0; min-height:100%; }
+  .projects-home {
+    display:flex !important; flex-direction:column !important;
+    width:100% !important; height:100vh !important; height:100dvh !important;
+    min-height:0 !important; overflow:hidden !important;
+  }
+  .home-sidebar {
+    order:0 !important; display:flex !important; flex:0 0 auto !important;
+    flex-direction:row !important; align-items:center !important;
+    width:100% !important; min-width:0 !important; max-width:none !important;
+    height:auto !important; min-height:62px !important; max-height:72px !important;
+    padding:8px 10px !important; margin:0 !important; gap:5px !important;
+    border-right:0 !important; border-bottom:1px solid #343941 !important;
+    overflow:hidden !important;
+  }
+  .home-brand {
+    flex:0 0 auto !important; padding:0 7px 0 0 !important; margin:0 auto 0 0 !important;
+    white-space:nowrap !important; font-size:14px !important; gap:7px !important;
+  }
+  .home-mark { width:30px !important; height:30px !important; flex:0 0 30px !important; }
+  .home-nav-label, .home-sidebar-bottom { display:none !important; }
+  .home-nav {
+    display:flex !important; flex:0 0 auto !important; width:auto !important;
+    min-width:0 !important; justify-content:center !important; align-items:center !important;
+    gap:5px !important; padding:9px 8px !important; margin:0 !important;
+    white-space:nowrap !important; font-size:11px !important;
+  }
+  .home-nav span { display:inline !important; }
+  .home-main {
+    order:1 !important; display:flex !important; flex:1 1 auto !important;
+    width:100% !important; min-width:0 !important; min-height:0 !important;
+    height:auto !important; margin:0 !important;
+    padding:25px 18px max(16px, env(safe-area-inset-bottom)) !important;
+    overflow-x:hidden !important; overflow-y:auto !important;
+    overscroll-behavior:contain !important;
+  }
+  .home-top { display:flex !important; flex-direction:column !important; align-items:flex-start !important; gap:15px !important; }
+  .home-top h1 { font-size:clamp(25px, 7vw, 32px) !important; line-height:1.15 !important; }
+  .home-top p { max-width:38ch !important; line-height:1.55 !important; }
+  .home-top .home-create { align-self:flex-start !important; min-height:44px !important; }
+  .home-toolbar { margin-top:26px !important; padding-bottom:12px !important; }
+  .empty-projects { flex:1 0 auto !important; min-height:230px !important; padding:20px 5px !important; }
+  .home-footer { flex-wrap:wrap !important; line-height:1.5 !important; }
+}
+@media (max-width: 390px) {
+  .home-sidebar { padding-left:7px !important; padding-right:7px !important; gap:2px !important; }
+  .home-brand { font-size:12px !important; gap:5px !important; }
+  .home-mark { width:27px !important; height:27px !important; flex-basis:27px !important; }
+  .home-nav { padding:8px 6px !important; font-size:10px !important; }
+  .home-main { padding-left:14px !important; padding-right:14px !important; }
+}
