@@ -1,0 +1,8 @@
+[ai]
+required = true
+description = "Used to generate loader-specific Minecraft Java mod source from the project settings and elements."
+
+[[secret]]
+name = "MODFORGE_BUILD_TOKEN"
+required = true
+description = "Private shared authentication secret between ModStudio and its Railway Java build worker. Set the same value in Railway and this project's Setup page."
