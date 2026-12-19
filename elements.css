@@ -1,0 +1,18 @@
+
+/* ModStudio element editor and project navigation */
+.project-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px;margin-top:20px}
+.project-card{display:flex;align-items:center;gap:12px;min-width:0;padding:14px;border:1px solid #3a3d42;border-radius:10px;background:#252629}
+.project-card-icon,.element-type-icon{display:grid;place-items:center;flex:0 0 40px;height:40px;border-radius:9px;background:#285b4c;color:#8ee0ba;font-weight:800;font-size:19px}
+.project-card-info{display:grid;gap:4px;min-width:0;flex:1}.project-card-info b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.project-card-info small{color:#9da4ad;font-size:10px}
+.project-card button{border:1px solid #4a515c;border-radius:6px;background:#30343a;color:#eee;padding:8px 10px}.project-card .project-delete{font-size:17px;padding:6px 9px}
+.project-empty-state{padding:26px 8px;text-align:center;color:#aeb5be}.project-empty-state .empty-cube{margin:auto}
+#projectsBtn,#addElementTop{min-height:34px}
+.element-picker-intro{color:#aeb7c2;margin-bottom:12px;line-height:1.5}
+.element-type-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.element-type-card{display:grid;gap:5px;text-align:left;padding:12px;min-height:76px;border:1px solid #414750;border-radius:7px;background:#202329;color:#e4e8ec;cursor:pointer}
+.element-type-card:hover,.element-type-card:focus-visible{border-color:#64c69d;background:#26332e;outline:none}
+.element-type-card small{font-size:10px;line-height:1.4;color:#a8b0ba}
+.element-form-heading{display:flex;align-items:center;gap:10px;margin-bottom:5px}.element-form-heading div{display:grid;gap:3px}.element-form-heading small{color:#aab2bc;font-size:10px}
+.tree-row{display:block;width:100%;text-align:left;border:0;background:transparent;color:inherit;font:inherit}
+#fileTree{overflow:auto}
+@media(max-width:600px){.project-card{flex-wrap:wrap}.project-card-info{min-width:calc(100% - 65px)}.project-card button{flex:1}.element-type-grid{grid-template-columns:1fr}.top-actions{gap:4px;flex-wrap:wrap}.top-actions button{font-size:10px;padding:6px}}
